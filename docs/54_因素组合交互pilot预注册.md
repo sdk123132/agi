@@ -27,3 +27,16 @@ BASE（FEMA-akoff）与 A0 复用五因素拆解产物（同种子逐位配对�
 ## 4. 禁止事项
 
 pilot 数字不进结论；判据登记后不改；dev/正式种子零消费（复用 998/999 段为配对设计需要，A0/BASE 产物已存在）；不可判定 ≠ 无差异。
+
+## 5. 交互扫描判决（2026-11-01，§3 规则输出；`results/factor_combo_comparisons.json`）
+
+| 组合 | vs BASE benefit_diff | 95% CI | vs BASE 存活 | vs A0 |
+|---|---:|---|---:|---|
+| CE+MDS | −1.509 | [−2.060, −0.955] | −18.11 | BENEFIT (+1.93) |
+| CLOCK+RECALL | −0.431 | [−0.743, −0.137] | −10.39 | BENEFIT |
+| CE+RECALL | −0.536 | [−0.927, −0.166] | −6.66 | BENEFIT |
+| 四因素 | −1.900 | [−2.522, −1.286] | −28.32 | BENEFIT |
+
+**interaction_confirmed_combinations = []；additivity_no_positive_edge = true**——用户的"负负得正"假设在该网格被干净否证：主效应可加性成立，四个组合对 BASE 全为负边，无一转正。所有组合 vs A0 仍全部 BENEFIT（记忆器官的收益跨配置稳健），**BASE（FEMA-akoff）保持登记最优**。
+
+方法论备注：BASE 臂的 shards（factor_decomp/base_shards）在服务器清理中已删，可从本地 `results/factor_decomp_shards.tar.gz` 恢复；比较 JSON 的 BASE 配对基于合并前已算得的逐对差（本判决 JSON 已固化，不受影响）。
