@@ -17143,6 +17143,7 @@
     "results/xplant_pilot/implementation/neval_xplant_eval.py": "a10dba07941335415c47164061026b8ad2dc96d0032de11d6d1d2e1c696de756",
     "results/xplant_pilot/implementation/test_neval_xplant_eval.py": "76e67a0340caf442e5070ec659bcd6e830c1561f14f92e761856b806c27f9aeb",
     "results/xplant_pilot/implementation/xplant_pilot_driver.sh": "8feef36305b724d3c53a74ef556199e7b552d34bad0e11e9cb694ff5dd9da9dd",
+    "results/xplant_pilot/xplant_pilot_comparisons.json": "73682c8086103dc4af11556c3cd332a9480ea4ec67ad43666e826760ac065502",
     "scripts/analyze_h1b4_pilot.py": "9b0ae313776d2512d31ff1b871786c2a3623b839c5a7fef9754a9117ecde212e",
     "scripts/analyze_h1b5_recal.py": "0e98c9f639a2a0c19ea7805d3d0b8bab7697dfbf9154cbb6d5f55bf4b13f621f",
     "scripts/analyze_h1b_step1.py": "f8c1a853f0d109ebe262d2370caf77ac6a4f6e97e1e7d8d57f57c894d7f14980",

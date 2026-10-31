@@ -127,7 +127,7 @@ FROZEN = (
     "results/h1v2_comparisons.json",
     "scripts/analyze_h1v2.py",
     "docs/57_神经栈跨世界记忆移植pilot预注册.md",
-    "results/xplant_pilot_comparisons.json",
+    "results/xplant_pilot/xplant_pilot_comparisons.json",
     "results/xplant_pilot/implementation/neval_xplant_eval.py",
     "results/xplant_pilot/implementation/analyze_xplant_pilot.py",
     "results/xplant_pilot/implementation/test_neval_xplant_eval.py",
