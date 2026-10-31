@@ -1,0 +1,8 @@
+echo ===V4-FORMAL-MERGE-START===
+cd /tmp/episodic_v3
+/home/debian/venv1cat/bin/python scripts/episodic_v4_formal_merge.py
+tar -czf episodic_v4_formal.tar.gz results/episodic_v4_formal_shards results/episodic_v4_formal_merged
+sha256sum episodic_v4_formal.tar.gz results/episodic_v4_formal_merged/summary.json
+ls -lh episodic_v4_formal.tar.gz
+ps -eo pid,cmd | grep 'http.server 8765' | grep -v grep || true
+echo ===V4-FORMAL-MERGE-END===

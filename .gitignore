@@ -1,0 +1,15 @@
+# --- evidence data stays out of git (the manifest hashes every registered file)
+results/
+inbox/
+*.tar
+*.tar.gz
+*.tar.zst
+*.zst
+
+# --- environment / runtime ---
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+NUL
+.dev_analysis/

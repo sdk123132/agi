@@ -1,0 +1,9 @@
+echo ===V4-ENV-START===
+date -Is
+hostname
+pwd
+ls -la /home/debian
+. /home/debian/1cat-env.sh
+/home/debian/venv1cat/bin/python -c "import sys,os;print('PY',sys.version);print('CPU',os.cpu_count())"
+ps -eo pid,cmd | grep episodic_cross_world | grep -v grep || true
+echo ===V4-ENV-END===

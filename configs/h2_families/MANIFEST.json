@@ -1,0 +1,42 @@
+{
+  "role": "唯一冻结家族集，docs/34 §2.1",
+  "note": "每个文件的内容 = docs/34 §2.1 的规范 JSON（family_to_json 输出）逐字节落盘；因此文件 SHA-256 == 该家族 family_digest。修改任何文件或 digest 都违反 docs/34 §6-3，必须走追加修订 + 重新登记。",
+  "families": [
+    {
+      "file": "s1.json",
+      "family_id": "h2-seen-s1-sparse-uniform",
+      "digest": "dc310b039cb3ce0f7d612038e969f0ce2547e388a32740b621afb09a2970a0ff",
+      "role": "seen/training"
+    },
+    {
+      "file": "s2.json",
+      "family_id": "h2-seen-s2-rich-clustered",
+      "digest": "73f8dc82a27f96fdd634ae22af4450e64c701ff25639b31dc21e246bb934c025",
+      "role": "seen/training"
+    },
+    {
+      "file": "s3.json",
+      "family_id": "h2-seen-s3-small-sharp",
+      "digest": "7076623ea5901d875da08e3789b7569d27f5aff5286ca2cddd0ae64ca60d2bab",
+      "role": "seen/training"
+    },
+    {
+      "file": "s4.json",
+      "family_id": "h2-seen-s4-hostile-body",
+      "digest": "1f500517d58fd73f6653039222aee47fb3b342994a2854314174b021a662c00d",
+      "role": "seen/training"
+    },
+    {
+      "file": "b.json",
+      "family_id": "h2-unseen-b-clustered-oasis",
+      "digest": "5aa9b0015daaaa0ba38e480b1f1b5566c8e2782ffd553f19c9a30c9faaa1e236",
+      "role": "unseen/evaluation"
+    },
+    {
+      "file": "c.json",
+      "family_id": "h2-unseen-c-wide-hostile",
+      "digest": "c57f16d78f4057cc5ceee034d9a7ab1fe35d5b3b098d579d3ca3f4b793f6c594",
+      "role": "unseen/evaluation"
+    }
+  ]
+}

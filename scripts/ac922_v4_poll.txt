@@ -1,0 +1,11 @@
+echo ===V4-FORMAL-POLL-START===
+cd /tmp/episodic_v3
+date -Is
+cat formal_v4_driver.log
+printf 'ACTIVE_SHARDS='
+ps -eo cmd | grep episodic_cross_world_v4_probe | grep -v grep | wc -l
+printf 'COMPLETE_SUMMARIES='
+ls results/episodic_v4_formal_shards/shard_*/summary.json 2>/dev/null | wc -l
+printf 'NONEMPTY_ERROR_LOGS='
+grep -l 'Traceback' results/episodic_v4_formal_shards/shard_*.log 2>/dev/null | wc -l
+echo ===V4-FORMAL-POLL-END===

@@ -1,0 +1,8 @@
+echo ===V4-REMOTE-INSPECT-START===
+cd /tmp/episodic_v3
+pwd
+ls -la
+ls -l src/viability_agi/episodic_action.py src/viability_agi/episodic_action_v4.py src/viability_agi/episodic_shadow.py scripts/episodic_cross_world_v4_probe.py results/phase2_checkpoint_v1/phase2_start.json 2>&1
+sha256sum src/viability_agi/episodic_action.py src/viability_agi/episodic_shadow.py results/phase2_checkpoint_v1/phase2_start.json 2>&1
+ls -ld results/episodic_v4_formal_shards 2>&1 || true
+echo ===V4-REMOTE-INSPECT-END===

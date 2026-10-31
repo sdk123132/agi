@@ -1,0 +1,11 @@
+[project]
+name = "viability-agi"
+version = "0.1.0"
+description = "Minimal viability-centered embodied agent research environment"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"

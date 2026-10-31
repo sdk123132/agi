@@ -1,0 +1,8 @@
+echo ===V4-FORMAL-LAUNCH-START===
+cd /tmp/episodic_v3
+nohup bash scripts/episodic_v4_server_driver.sh > formal_v4_driver.log 2>&1 &
+echo V4_DRIVER_PID=$!
+sleep 2
+cat formal_v4_driver.log
+ps -eo pid,cmd | grep episodic_cross_world_v4_probe | grep -v grep | wc -l
+echo ===V4-FORMAL-LAUNCH-END===

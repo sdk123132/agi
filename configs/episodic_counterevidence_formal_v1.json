@@ -1,0 +1,17 @@
+{
+  "protocol": "2026-10-30-episodic-counterevidence-preregistration",
+  "condition": "cross_world_counterevidence_v2",
+  "counterevidence": true,
+  "min_damage_support": 2,
+  "pilot_pairs": 20,
+  "pilot_damage_paired_sd": 1.091035498795468,
+  "formal_pairs": 240,
+  "formal_training_seed_start": 646000,
+  "formal_training_seed_end": 646239,
+  "formal_target_seed_start": 647000,
+  "formal_target_seed_end": 647239,
+  "horizon": 300,
+  "minimum_damage_effect": 0.05,
+  "survival_noninferiority_margin": 5.0,
+  "sample_size_capped": true
+}

@@ -1,0 +1,15 @@
+{
+  "protocol": "2026-10-30-episodic-action-engagement-preregistration",
+  "condition": "p_hazard_without_geometric_veto",
+  "pilot_pairs": 20,
+  "pilot_damage_paired_sd": 13.88827230275019,
+  "formal_pairs": 240,
+  "formal_seed_start": 631000,
+  "formal_seed_end": 631239,
+  "horizon": 300,
+  "minimum_damage_effect": 0.05,
+  "survival_noninferiority_margin": 5.0,
+  "sample_size_capped": true,
+  "checkpoint_sha256": "ccfef8030fcc4913bb3e07356d50d7618da1ece5b0817275b95074432271da0e",
+  "memory_config_sha256": "60f0d2f6b7b16eaf0db22f6258f37ede6f38db7043a791a03ffdd373bcd6fd14"
+}

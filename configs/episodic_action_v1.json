@@ -1,0 +1,9 @@
+{
+  "distance_band_edges": [0.0, 2.0, 5.0],
+  "ttl_steps": {"move": 20, "forage": 50, "damage": 100},
+  "importance_decay_per_step": 0.95,
+  "access_decay_per_step": 0.9,
+  "access_credit_cap": 3.0,
+  "dormant_below": 0.2,
+  "top_k": 3
+}
