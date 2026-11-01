@@ -119,6 +119,7 @@ FROZEN = (
     "scripts/q2w_wanderconf_smoke.sh",
     "docs/60_H1c增量链T-TW-TWF-Aprime预注册.md",
     "results/h1c_T_vs_Aprime.json",
+    "docs/61_TvsAprime超越复现预注册.md",
     "results/h1c_chain_comparisons.json",
     "results/h1c_chain_byte_identity/record.json",
     "scripts/neval_h1c_chain_eval.py",
