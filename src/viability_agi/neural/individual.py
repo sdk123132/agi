@@ -111,7 +111,9 @@ class NeuralIndividual:
         # ReflexController (docs/04) as the proposal source — the WM keeps its
         # veto role, so this isolates the fast-layer quality gap measured in
         # the L1 gate (neural reflex 67.8 vs table reflex 154.0 on
-        # p_dynamics). Injected per world via set_table_reflex().
+        # p_dynamics). Injected per world via set_table_reflex(). H1c (docs/60
+        # §4-1) adds "t_mem": the memory-arbitration hybrid over table_reflex
+        # (see _proposal_index).
         self.proposal_source = "neural_reflex"
         self.table_reflex = None
         # H1b step 2 (docs/44): veto-reliability gating machinery. Defaults
@@ -326,24 +328,49 @@ class NeuralIndividual:
         sector = int(round(math.atan2(action.dy, action.dx) / (math.pi / 4.0))) % 8
         return sector
 
-    def constrained_choice_index(self, observation: Observation) -> int:
-        """Public veto path: the desired action (per proposal_source: the
-        calibrated table reflex, the explicit memory-guided source, the innate
-        reflex when the memory component is off, else the memory-guided
-        default) filtered by model-predicted viability. Commits the
-        hidden-state transition of the executed action. Callers that drive the
-        body without act() (Step B' continuation) use this plus their own
-        memory.observe()."""
-        encoded = np.asarray(encode_observation(observation))
+    def _proposal_index(self, observation: Observation, encoded: np.ndarray) -> int:
+        """The desired action per ``proposal_source``, before the WM veto.
+
+        This is the exact if/elif chain that used to sit inline in
+        constrained_choice_index (docs/48), extracted verbatim so the H1c
+        "t_mem" source (docs/60 §4-1) slots into the same dispatch AND can be
+        memoized by the cross-world FEMA hook (scripts/neval_h1c_chain_eval.py)
+        without re-advancing the stateful table reflex. Existing sources
+        return exactly what the inline chain returned — same comparisons, same
+        order, same refusals."""
         if self.proposal_source == "table_reflex":
-            desired = self._table_reflex_index(observation)
-        elif self.proposal_source == "memory" and self.use_memory:
+            return self._table_reflex_index(observation)
+        if self.proposal_source == "t_mem":
+            # docs/60 §4-1, the TW/TWF arm's hybrid proposal: the memory fills
+            # ONLY the no-visible-resource gap. With food visible the
+            # observation is directly credible and outranks any belief, so the
+            # calibrated table reflex owns the body; with nothing visible, a
+            # confident believed meal (memory.wander_heading — the docs/58
+            # filters: remaining > 0 and confidence >= trip_confidence — no new
+            # parameters) steers the wander as a reflex sector; with no
+            # qualifying belief the table reflex's own fallback runs. The WM
+            # veto below is unchanged: t_mem changes the proposal, never the
+            # veto.
+            if not self.use_memory:
+                # Same fool-proofing as the "memory" source (docs/48): without
+                # the memory component t_mem would silently degrade to plain
+                # table_reflex — refuse loudly instead.
+                raise SystemExit(
+                    "proposal_source='t_mem' requires use_memory=True "
+                    "(--no-memory is incompatible with --proposal-source t_mem)"
+                )
+            if not observation.visible_resources:
+                heading = self.memory.wander_heading(observation.position)
+                if heading is not None:
+                    return heading
+            return self._table_reflex_index(observation)
+        if self.proposal_source == "memory" and self.use_memory:
             # docs/48 arm C: the memory-guided proposal source, spelled out so
             # the CLI choice is visible in dispatch — the same destination as
             # the use_memory=True else path below (memory.desired_index), so
             # the veto and its ledger treat both identically.
-            desired = self.memory.desired_index(encoded, observation.position)
-        elif not self.use_memory:
+            return self.memory.desired_index(encoded, observation.position)
+        if not self.use_memory:
             if self.proposal_source == "memory":
                 # docs/48 fool-proofing: the memory source without the memory
                 # component has nothing to propose — refuse loudly instead of
@@ -354,9 +381,20 @@ class NeuralIndividual:
                 )
             from .reflex import reflex_action
 
-            desired = reflex_action(encoded)
-        else:
-            desired = self.memory.desired_index(encoded, observation.position)
+            return reflex_action(encoded)
+        return self.memory.desired_index(encoded, observation.position)
+
+    def constrained_choice_index(self, observation: Observation) -> int:
+        """Public veto path: the desired action (per proposal_source — see
+        _proposal_index: the calibrated table reflex, the docs/60 t_mem
+        memory-arbitration hybrid, the explicit memory-guided source, the
+        innate reflex when the memory component is off, else the memory-guided
+        default) filtered by model-predicted viability. Commits the
+        hidden-state transition of the executed action. Callers that drive the
+        body without act() (Step B' continuation) use this plus their own
+        memory.observe()."""
+        encoded = np.asarray(encode_observation(observation))
+        desired = self._proposal_index(observation, encoded)
         if not self.veto_enabled:
             # Arm B (docs/44): pure proposal source, the world model is not
             # consulted at all — no forward, no hidden transition.
