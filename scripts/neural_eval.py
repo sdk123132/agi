@@ -506,8 +506,15 @@ def main() -> None:
             record = run_condition(agent, condition, family_seeds, out, args.horizon, world_family=world_family_file, semantic=semantic, ledger_telemetry=ledger_telemetry)
         else:
             get_family(condition)  # refuse unknown conditions before any episode runs
-            band = range(0, args.n) if condition == "clean" else seed_band(condition)
-            seeds = [seed + args.seed_offset for seed in list(band)[: args.n]]
+            # docs/61 replication: n may exceed the registered 80-seed band. The
+            # seeds are then the band's registered start extended upward
+            # (band_start .. band_start + n - 1, plus --seed-offset), e.g.
+            # offset 210000 + p_hazard band start 800 -> seeds 210800-213049 at
+            # n 2250. For n <= band length this is bit-for-bit the registered
+            # behaviour: every registered band is a contiguous 80-seed range,
+            # so list(band)[:n] is exactly band_start .. band_start + n - 1.
+            band_start = 0 if condition == "clean" else seed_band(condition).start
+            seeds = [band_start + index + args.seed_offset for index in range(args.n)]
             record = run_condition(agent, condition, seeds, out, args.horizon, semantic=semantic, ledger_telemetry=ledger_telemetry)
         summary["conditions"].append(record)
         print(

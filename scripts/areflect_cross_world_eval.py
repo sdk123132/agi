@@ -266,28 +266,49 @@ def merge(args) -> int:
         "all_episode_chains_verified": True,
         "all_replayed": True,
     }
+    # docs/61 replication metadata: three optional overrides, default None =
+    # the docs/55 registered values bit for bit. --paired-summary "none"
+    # omits the paired-summary fields entirely (no pairing claimed at merge
+    # time); a path records that file's sha instead of MERGED_SUMMARY's.
+    preregistration = (
+        args.prereg
+        if args.prereg is not None
+        else "docs/55_FEMA-akoff同协议A-prime配对比较预注册.md"
+    )
+    condition_label = (
+        args.condition_label
+        if args.condition_label is not None
+        else "cross_world_p_hazard_without_geometric_veto_v4"
+    )
+    paired_summary = (
+        MERGED_SUMMARY
+        if args.paired_summary is None
+        else (None if args.paired_summary == "none" else Path(args.paired_summary).resolve())
+    )
+    protocol = {
+        "mode": args.mode,
+        "arm": ARM_ID,
+        "arm_description": "zero-learning ReflexController (agents.py, frozen), no memory, no training life",
+        "preregistration": preregistration,
+        "condition": condition_label,
+        "world_construction": "ViabilityEnv(perturbed_world('p_hazard', target_seed)) -- verbatim mirror of scripts/episodic_cross_world_v4_ablation.py::run_life_ablated target call",
+        "controller_construction": "ReflexController(max_move=config.max_move_distance, interaction_radius=config.interaction_radius) -- agents.py build_controller('reflex', config) path",
+        "target_seed_start": args.target_seed_start,
+        "target_seed_range": [expected_seeds[0], expected_seeds[-1]],
+        "seeds": len(expected_seeds),
+        "horizon": args.horizon,
+        "episodes": len(expected_seeds),
+        "agents_sha256": agents_sha,
+        "unique_world_config_sha256": sorted(config_shas),
+        "online_learning": False,
+        "geometric_hazard_veto": False,
+        "diagnostic_level": "cross_world band only; docs/19/36 registered baseline A' numbers unchanged",
+    }
+    if paired_summary is not None:
+        protocol["paired_against"] = str(paired_summary.relative_to(PROJECT_ROOT))
+        protocol["paired_summary_sha256"] = hashlib.sha256(paired_summary.read_bytes()).hexdigest()
     payload = {
-        "protocol": {
-            "mode": args.mode,
-            "arm": ARM_ID,
-            "arm_description": "zero-learning ReflexController (agents.py, frozen), no memory, no training life",
-            "preregistration": "docs/55_FEMA-akoff同协议A-prime配对比较预注册.md",
-            "condition": "cross_world_p_hazard_without_geometric_veto_v4",
-            "world_construction": "ViabilityEnv(perturbed_world('p_hazard', target_seed)) -- verbatim mirror of scripts/episodic_cross_world_v4_ablation.py::run_life_ablated target call",
-            "controller_construction": "ReflexController(max_move=config.max_move_distance, interaction_radius=config.interaction_radius) -- agents.py build_controller('reflex', config) path",
-            "target_seed_start": args.target_seed_start,
-            "target_seed_range": [expected_seeds[0], expected_seeds[-1]],
-            "seeds": len(expected_seeds),
-            "horizon": args.horizon,
-            "episodes": len(expected_seeds),
-            "paired_against": str(MERGED_SUMMARY.relative_to(PROJECT_ROOT)),
-            "paired_summary_sha256": hashlib.sha256(MERGED_SUMMARY.read_bytes()).hexdigest(),
-            "agents_sha256": agents_sha,
-            "unique_world_config_sha256": sorted(config_shas),
-            "online_learning": False,
-            "geometric_hazard_veto": False,
-            "diagnostic_level": "cross_world band only; docs/19/36 registered baseline A' numbers unchanged",
-        },
+        "protocol": protocol,
         "summary": summary,
         "per_seed": [
             {
@@ -319,6 +340,25 @@ def main() -> int:
     parser.add_argument("--records", default=None, help="shard record directory (merge mode)")
     parser.add_argument("--merge", action="store_true")
     parser.add_argument("--check-world", action="store_true")
+    parser.add_argument(
+        "--prereg",
+        default=None,
+        help="merge mode: preregistration label for the protocol block "
+        "(default None = the docs/55 registration, bit for bit)",
+    )
+    parser.add_argument(
+        "--condition-label",
+        default=None,
+        help="merge mode: condition label for the protocol block "
+        "(default None = the docs/55 condition string, bit for bit)",
+    )
+    parser.add_argument(
+        "--paired-summary",
+        default=None,
+        help="merge mode: summary file recorded as paired_against with its "
+        "sha256, or the literal 'none' to omit the pairing fields entirely "
+        "(default None = the docs/55 fema-akoff merged summary, bit for bit)",
+    )
     args = parser.parse_args()
     if args.n < 1 or args.horizon < 1:
         raise SystemExit("n >= 1 and horizon >= 1 are required")
