@@ -16,26 +16,17 @@ echo "H1V2GEN_START=$(date -Is)"
 
 # --- A' arm (CPU, <=6 parallel) ---
 run_aprime() {
-  local c=$1 off=$2 flag=$3
-  local seedstart=$((off + 500))  # band base offset within condition: clean 0, others 500+
+  local c=$1
+  local ss=$(( OFF[$c] + BB[$c] ))
   local extra=""
-  if [ "$c" != "clean" ]; then extra="--perturbation $c"; fi
-  CUDA_VISIBLE_DEVICES="" ./venv_std/bin/python scripts/areflect_cross_world_eval.py \
-    --target-seed-start "$seedstart" --n $N --horizon 300 --mode formal \
-    $extra --out "results/h1v2gen_aprime_$c" \
-    > "results/h1v2gen_aprime_$c.log" 2>&1
+  extra="--perturbation $c"
+  ./venv_std/bin/python scripts/areflect_cross_world_eval.py     --target-seed-start "$ss" --n $N --horizon 300 --mode formal     $extra     --record "results/h1v2gen_aprime_${c}_record.jsonl"     --out "results/h1v2gen_aprime_${c}"     > "results/h1v2gen_aprime_${c}.log" 2>&1
   echo "APRIME_${c}_RC=$? $(date -Is)"
 }
 pids=""
 for c in $CONDS; do
   while [ "$(jobs -r | wc -l)" -ge 6 ]; do sleep 5; done
-  o=${OFF[$c]}
-  if [ "$c" = "clean" ]; then ss=$o; else ss=$((o + ${BB[$c]} + 500)); fi
-  ( CUDA_VISIBLE_DEVICES="" ./venv_std/bin/python scripts/areflect_cross_world_eval.py \
-      --target-seed-start "$ss" --n $N --horizon 300 --mode formal \
-      $( [ "$c" != "clean" ] && echo "--perturbation $c" ) \
-      --out "results/h1v2gen_aprime_$c" > "results/h1v2gen_aprime_$c.log" 2>&1
-    echo "APRIME_${c}_RC=$? $(date -Is)" ) &
+  run_aprime "$c" &
   pids="$pids $!"
 done
 for p in $pids; do wait "$p" || echo "APRIME_MEMBER_FAILED"; done
@@ -43,12 +34,8 @@ echo "APRIME_ALL_DONE=$(date -Is)"
 
 # --- C-TR arm (GPU2, sequential) ---
 for c in $CONDS; do
-  o=${OFF[$c]}
-  if [ "$c" = "clean" ]; then ss=$o; else ss=$((o + ${BB[$c]} + 500)); fi
-  CUDA_VISIBLE_DEVICES=2 ./venv_std/bin/python scripts/neural_eval.py \
-    --conditions "$c" --n $N --seed-offset "$o" --horizon 300 --device cuda \
-    --policy constraint --proposal-source table_reflex --memory-tau 150 --trip-gate 2.0 \
-    --out "results/h1v2gen_ctr_$c" > "results/h1v2gen_ctr_$c.log" 2>&1
+  ss=$(( OFF[$c] + BB[$c] ))
+  CUDA_VISIBLE_DEVICES=2 ./venv_std/bin/python scripts/neural_eval.py     --checkpoint results/neural_train_mlp_v5/life.json     --conditions "$c" --n $N --seed-offset "${OFF[$c]}" --horizon 300 --device cuda     --policy constraint --proposal-source table_reflex --memory-tau 150 --trip-gate 2.0     --out "results/h1v2gen_ctr_${c}"     > "results/h1v2gen_ctr_${c}.log" 2>&1
   echo "CTR_${c}_RC=$? $(date -Is)"
 done
 echo "H1V2GEN_END=$(date -Is)"

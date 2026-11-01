@@ -108,12 +108,16 @@ def world_config_sha256(config) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def run_aprime_life(target_seed: int, horizon: int, out: Path) -> dict:
+def run_aprime_life(target_seed: int, horizon: int, out: Path, perturbation: str = "p_hazard") -> dict:
     """One A' life on target world ``target_seed`` (probe mirror, no memory)."""
     # Verbatim mirror of the probe's target-world construction line
     # (episodic_cross_world_v4_ablation.py::run_life_ablated):
     #   ViabilityEnv(perturbed_world("p_hazard", target_seed))
-    config = perturbed_world("p_hazard", target_seed)
+    if perturbation == "clean":
+        from viability_agi.episode import make_world
+        config = make_world(target_seed)
+    else:
+        config = perturbed_world(perturbation, target_seed)
     env = ViabilityEnv(config)
     # Verbatim mirror of agents.py build_controller("reflex", config).
     controller = ReflexController(
@@ -161,7 +165,7 @@ def run_shard(args) -> int:
         raise SystemExit(f"refusing existing record file: {record_path}")
     record_path.parent.mkdir(parents=True, exist_ok=True)
     for seed in range(args.target_seed_start, args.target_seed_start + args.n):
-        record = run_aprime_life(seed, args.horizon, out)
+        record = run_aprime_life(seed, args.horizon, out, perturbation=args.perturbation)
         with record_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
         print(
@@ -182,8 +186,8 @@ def check_world(args) -> int:
     """
     failures = []
     for seed in range(args.target_seed_start, args.target_seed_start + args.n):
-        mine = perturbed_world("p_hazard", seed)
-        probes = probe_perturbed_world("p_hazard", seed)
+        mine = perturbed_world(getattr(args, "mirror_perturbation", "p_hazard"), seed)
+        probes = probe_perturbed_world(getattr(args, "mirror_perturbation", "p_hazard"), seed)
         mine_env = ViabilityEnv(mine)
         for field in MIRROR_FIELDS:
             left, right = getattr(mine, field), getattr(probes, field)
@@ -335,6 +339,13 @@ def main() -> int:
     parser.add_argument("--n", type=int, default=100)
     parser.add_argument("--horizon", type=int, default=300)
     parser.add_argument("--mode", choices=("pilot", "formal"), default="pilot")
+    parser.add_argument(
+        "--perturbation",
+        default="p_hazard",
+        help="docs/62 seven-condition generalization: world family for the A' "
+        "lives ('clean' = make_world, else perturbed_world name); default "
+        "keeps the docs/55 behavior bit for bit",
+    )
     parser.add_argument("--out", default=None, help="episode JSONL directory (shard mode)")
     parser.add_argument("--record", default=None, help="per-shard record JSONL (shard mode)")
     parser.add_argument("--records", default=None, help="shard record directory (merge mode)")
