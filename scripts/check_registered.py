@@ -117,6 +117,15 @@ FROZEN = (
     "scripts/q2w_wanderconf_s983_driver.sh",
     "scripts/analyze_wanderconf.py",
     "scripts/q2w_wanderconf_smoke.sh",
+    "docs/60_H1c增量链T-TW-TWF-Aprime预注册.md",
+    "results/h1c_T_vs_Aprime.json",
+    "results/h1c_chain_comparisons.json",
+    "results/h1c_chain_byte_identity/record.json",
+    "scripts/neval_h1c_chain_eval.py",
+    "scripts/neval_h1c_compare.py",
+    "scripts/neval_h1c_byte_identity.py",
+    "scripts/h1c_chain_driver.sh",
+    "tests/test_tmem_proposal.py",
     "docs/55_FEMA-akoff同协议A-prime配对比较预注册.md",
     "results/areflect_comparisons.json",
     "results/areflect_cross_world/summary.json",
@@ -234,6 +243,10 @@ FROZEN_DIRS = (
     "results/neval_h1b2r_pdyn_l1_C0.2",
     "results/episodic_femacomp_v41_merged",
     "results/episodic_femacomp_fema_merged",
+    "results/h1c_chain_t",
+    "results/h1c_chain_tw",
+    "results/h1c_chain_aprime",
+    "results/h1c_chain_twf",
 )
 
 # Expected to change: the candidate under repair, the tools, and the docs that
