@@ -44,6 +44,7 @@ class SpatialMemory:
         trip_margin: float = TRIP_MARGIN,
         trip_confidence: float = TRIP_CONFIDENCE,
         walk_cost_per_unit: float = WALK_COST_PER_UNIT,
+        wander_memory: bool = False,
     ) -> None:
         self._resources: dict[str, tuple[float, float, int, float, float]] = {}
         # entity_id -> (x, y, last_seen_step, confidence, remaining_energy)
@@ -56,6 +57,14 @@ class SpatialMemory:
         self.trip_margin = float(trip_margin)
         self.trip_confidence = float(trip_confidence)
         self.walk_cost_per_unit = float(walk_cost_per_unit)
+        # docs/58 (queue 2): the wander-fallback memory-guidance switch. False
+        # — the registered default — keeps desired_index's wander branch bit
+        # for bit (the blind walk and the docs/52 counter semantics
+        # untouched); True redirects the wander heading to the most confident
+        # believed resource (wander_heading below). A behavior switch through
+        # the constructor/CLI only, never a checkpoint weight, same contract
+        # as the trip parameters above.
+        self.wander_memory = bool(wander_memory)
         # docs/52 branch census: seven diagnostic counters over desired_index's
         # decision paths (visible-food direct return, affordable_meal calls,
         # per-candidate cost/confidence rejections, memory-target execution,
@@ -80,6 +89,13 @@ class SpatialMemory:
         self.branch_memory_target_executed = 0
         self.branch_rest_fallback = 0
         self.branch_wander_fallback = 0
+        # docs/58: the wander-fallback split, meaningful only when
+        # wander_memory is on (guided + blind == wander_fallback). When the
+        # switch is off the blind walk takes the registered path and NEITHER
+        # counter moves, so a BASE arm's census numbers stay directly
+        # comparable with the published docs/52 table.
+        self.branch_wander_memory_guided = 0
+        self.branch_wander_blind = 0
 
     def clear(self) -> None:
         self._resources.clear()
@@ -159,7 +175,55 @@ class SpatialMemory:
             self.branch_rest_fallback += 1
             return REST_INDEX
         self.branch_wander_fallback += 1
+        # docs/58 (queue 2): the memory-guided wander heading. The trip
+        # economics above stay untouched — by the time control reaches this
+        # branch affordable_meal found nothing worth a COMMITTED expedition,
+        # but the body is already walking either way, so the guided heading
+        # costs the same steps as the blind one and only changes the direction
+        # (the sunk-cost asymmetry that separates this from the docs/48
+        # losing-expedition mechanism). The switch-off path below is the
+        # registered blind walk bit for bit, new counters included.
+        if self.wander_memory:
+            heading = self.wander_heading(position)
+            if heading is not None:
+                self.branch_wander_memory_guided += 1
+                return heading
+            self.branch_wander_blind += 1
         return int(vec[36] * 300) % 8
+
+    def wander_heading(self, observation_position: tuple[float, float]) -> int | None:
+        """The memory-guided wander heading as a reflex sector index, or None
+        when the memory holds no food belief worth steering toward. Pure read
+        over ``_resources`` — no mutation, no RNG, no decision-path reads.
+
+        docs/58 preregistration, two filters only (no new parameters):
+        ``remaining > 0`` — a belief whose charge ran out is not food (and in
+        this world a depleted resource vanishes from the observations entirely,
+        environment._observe, so such a belief is stale by construction); and
+        ``confidence >= trip_confidence`` — the same registered bar the trip
+        economics use for "a belief you may act on" (halflife ~104 steps under
+        the registered tau, so stale beliefs age out on their own). Among the
+        qualifying beliefs the HIGHEST-CONFIDENCE one is the goal — the most
+        recently seen belief is the least likely to have been eaten meanwhile.
+        Ties break deterministically: nearest first, then the smaller
+        entity_id (so dict iteration order can never reach the behavior). No
+        qualifying belief -> None and the caller keeps the registered blind
+        walk. The sector geometry is sector_for(dx, dy), the same heading
+        math the visible-food and memory-target branches use (a degenerate
+        zero-displacement goal resolves to sector 0, exactly as sector_for
+        defines it)."""
+        best_key: tuple[float, float, str] | None = None
+        best_xy: tuple[float, float] | None = None
+        px, py = observation_position
+        for entity_id, (x, y, _step, confidence, remaining) in self._resources.items():
+            if remaining <= 0.0 or confidence < self.trip_confidence:
+                continue
+            key = (-confidence, math.hypot(x - px, y - py), entity_id)
+            if best_key is None or key < best_key:
+                best_key, best_xy = key, (x, y)
+        if best_xy is None:
+            return None
+        return sector_for(best_xy[0] - px, best_xy[1] - py)
 
     def consume_near(self, position: tuple[float, float], radius: float = 0.6) -> int:
         """Drop beliefs within ``radius`` of a successful forage: a cell whose

@@ -205,6 +205,15 @@ def main() -> None:
         "so memory-guided trips price the world they actually walk",
     )
     parser.add_argument(
+        "--wander-memory",
+        action="store_true",
+        help="docs/58 (charter queue 2): redirect the wander fallback's "
+        "heading to the most confident believed resource (remaining > 0, "
+        "confidence >= trip_confidence; nearest breaks ties) instead of the "
+        "deterministic blind walk; the trip economics and every other branch "
+        "stay untouched. Omit for the registered default (bit for bit)",
+    )
+    parser.add_argument(
         "--proposal-source",
         choices=["neural_reflex", "table_reflex", "memory"],
         default="neural_reflex",
@@ -358,6 +367,11 @@ def main() -> None:
         )
     agent.freeze()
     agent.proposal_source = args.proposal_source
+    if args.wander_memory:
+        # docs/58 (queue 2): arm the wander-fallback memory guidance on the
+        # body's own SpatialMemory. A behavior switch through the CLI only,
+        # same contract as the trip parameters — never a checkpoint weight.
+        agent.memory.wander_memory = True
     agent.veto_enabled = not args.no_veto
     agent.veto_gate_threshold = args.veto_gate_threshold
     agent.bucket_gate_ratio = args.bucket_gate_ratio
@@ -455,6 +469,10 @@ def main() -> None:
         # recorded in protocol.memory.walk_cost_per_unit; the override key
         # marks the run as a recalibration arm (default path stays byte-identical).
         summary["protocol"]["walk_cost_per_unit_override"] = args.walk_cost_per_unit
+    if args.wander_memory:
+        # docs/58 (queue 2): recorded only when armed — the default path's
+        # protocol block stays byte-identical.
+        summary["protocol"]["wander_memory"] = True
     if args.bucket_gate_ratio is not None:
         # H1b step 3 (docs/47): recorded only when the gate is armed — the
         # default path's protocol block stays byte-identical. The ledger dict

@@ -40,3 +40,9 @@ pilot 数字不进结论；判据登记后不改；dev/正式种子零消费（�
 **interaction_confirmed_combinations = []；additivity_no_positive_edge = true**——用户的"负负得正"假设在该网格被干净否证：主效应可加性成立，四个组合对 BASE 全为负边，无一转正。所有组合 vs A0 仍全部 BENEFIT（记忆器官的收益跨配置稳健），**BASE（FEMA-akoff）保持登记最优**。
 
 方法论备注：BASE 臂的 shards（factor_decomp/base_shards）在服务器清理中已删，可从本地 `results/factor_decomp_shards.tar.gz` 恢复；比较 JSON 的 BASE 配对基于合并前已算得的逐对差（本判决 JSON 已固化，不受影响）。
+
+## 6. 外部审查裁决（2026-11-01，判据定义错误撤回）
+
+1. **"主效应可加性成立"撤回**——登记判据把 "no positive edge" 命名为 additivity 是**判据定义错误**：没有正交互证据不等于证明可加性；组合超过 BASE 也不是交互检验（两主效应简单相加同样可能超过）。本实验只支持三件事：四组合均未反超 BASE；"负负得正产生新最优"的组合假设未获支持；所有组合相对 A0 仍有收益。
+2. **真交互检验的正确形式（供未来预注册）**：逐种子计算交互对比 `I = Y组合 − Y因素A − Y因素B + Y_BASE` 并给出 CI——本实验的 CE+MDS 与单独 MDS 公布终点完全相同，提示 CE 在 MDS 存在时可能被遮蔽，恰恰需要该对比才能判定。
+3. 本实验登记为：**四组合无正优势的组合假设未获支持**；交互问题开放。

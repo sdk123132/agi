@@ -48,7 +48,8 @@ from viability_agi.event_log import JsonlEventLog  # noqa: E402
 from viability_agi.neural.individual import NeuralIndividual  # noqa: E402
 from viability_agi.perturbations import get_family, perturbed_world, seed_band  # noqa: E402
 
-# The seven docs/52 counters, in memory.py's own naming.
+# The seven docs/52 counters plus the two docs/58 wander-fallback split
+# counters, in memory.py's own naming.
 COUNTERS = (
     "branch_visible_food_direct",
     "branch_affordable_called",
@@ -57,6 +58,8 @@ COUNTERS = (
     "branch_memory_target_executed",
     "branch_rest_fallback",
     "branch_wander_fallback",
+    "branch_wander_memory_guided",
+    "branch_wander_blind",
 )
 # The four mutually exclusive outcome branches: every desired_index call
 # increments exactly one of them.
@@ -195,6 +198,11 @@ def main() -> None:
     agent.veto_enabled = True
     agent.veto_gate_threshold = None
     agent.bucket_gate_ratio = None
+    # docs/58 (queue 2): the wander-memory arm records its switch in the
+    # protocol block; arm it exactly as neural_eval.main did, so the replay
+    # reproduces the logged behavior. Absent key = registered flag-off default.
+    if protocol.get("wander_memory"):
+        agent.memory.wander_memory = True
     if agent.act_mode != "constraint" or not agent.use_memory:
         raise SystemExit(f"checkpoint state unusable for the census: act_mode={agent.act_mode!r} use_memory={agent.use_memory}")
     # The reconstruction is only valid if the memory behavior parameters the
@@ -284,6 +292,13 @@ def main() -> None:
             raise SystemExit(
                 f"census integrity failure at seed {seed}: branch_affordable_called "
                 f"!= memory_target + rest + wander"
+            )
+        if protocol.get("wander_memory") and counts["branch_wander_memory_guided"] + counts[
+            "branch_wander_blind"
+        ] != counts["branch_wander_fallback"]:
+            raise SystemExit(
+                f"census integrity failure at seed {seed}: guided + blind != "
+                f"wander_fallback (docs/58 partition invariant)"
             )
         life["actions_matched"] = True
         life["steps"] = result.steps
