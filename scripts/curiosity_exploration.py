@@ -103,6 +103,7 @@ class CuriosityAgent:
                  mark_gate_rho: str = "cells",
                  gate_trace: bool = False,
                  mark_gate_min_cells: int = 0,
+                 mark_ratio: float = 0.0,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -145,6 +146,10 @@ class CuriosityAgent:
         # docs/149: minimum evidence before the gate may open (cumulative new
         # cells). 0 = 146/147/148 behaviour; the prior alone can no longer open it.
         self.mark_gate_min_cells = int(mark_gate_min_cells)
+        # docs/152: geometric-only protection. >0 means: allow an upward mark
+        # only when the free lower bound is at least mark_ratio x the prior.
+        # 0.0 = legacy (no ratio gate). Density and counts are not consulted.
+        self.mark_ratio = float(mark_ratio)
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -401,7 +406,15 @@ class CuriosityAgent:
             # 0.5 marks NOTHING (a grid centre is 0.707 from a corner position),
             # which leaves the frontier empty and the agent resting to death.
             r = self.sense_lo if self.sense_lo > self.mark_floor else self.mark_floor
-            if self.mark_density_gate is not None:
+            if self.mark_ratio > 0.0:
+                # docs/152: purely geometric permission (r_lo >= k * prior).
+                _open = bool(r > self._sense_prior_v
+                             and r >= self.mark_ratio * self._sense_prior_v)
+                if self.gate_trace is not None:
+                    _trace_row = [self.t, r, 0.0, 0.0, 1 if _open else 0]
+                if not _open:
+                    r = min(r, self._sense_prior_v)
+            elif self.mark_density_gate is not None:
                 # docs/146: keep the safe cap unless this particular disc earns
                 # its way: an upward mark is paid for only by expected contents.
                 _rho = self.rho_gate()
