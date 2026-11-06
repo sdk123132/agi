@@ -107,6 +107,8 @@ class CuriosityAgent:
                  mark_ratio_dense: float = 0.0,
                  mark_ratio_sparse: float = 0.0,
                  mark_ratio_split: float = 0.04,
+                 gate_after_frac: float = 0.0,
+                 life_horizon: int = 0,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -160,6 +162,11 @@ class CuriosityAgent:
         self.mark_ratio_dense = float(mark_ratio_dense)
         self.mark_ratio_sparse = float(mark_ratio_sparse)
         self.mark_ratio_split = float(mark_ratio_split)
+        # docs/160: time-scheduled gate. When gate_after_frac > 0 and life_horizon
+        # > 0, upward marking is only allowed after t >= frac * life_horizon.
+        # Both default to 0 -> legacy behaviour.
+        self.gate_after_frac = float(gate_after_frac)
+        self.life_horizon = int(life_horizon)
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -429,6 +436,8 @@ class CuriosityAgent:
                           else self.mark_ratio_sparse)
                 _open = bool(r > self._sense_prior_v and _expect >= self.mark_density_gate
                              and self.new_cells_seen >= self.mark_gate_min_cells
+                             and (self.gate_after_frac <= 0.0 or self.life_horizon <= 0
+                                  or self.t >= self.gate_after_frac * self.life_horizon)
                              and (_k <= 0.0
                                   or r >= _k * self._sense_prior_v))
                 if self.gate_trace is not None:
