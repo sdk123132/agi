@@ -349,6 +349,167 @@ def perturbed_world(name: str, seed: int) -> EnvironmentConfig:
     return perturb(name, make_world(seed))
 
 
+def drifted_world(name: str, seed: int, generation: int) -> EnvironmentConfig:
+    """docs/117: a world whose BODY COST changes with the generation.
+
+    ``p_drift`` follows a predictable cycle of period 4; ``p_noise`` has the
+    same amplitude but an unpredictable value per generation. The layout is
+    redrawn every generation, so each life must re-explore and only the
+    knowledge of the body's cost can be carried across generations.
+
+    This is a NEW entry point (not a registered perturbation family): it takes
+    a generation index, which the registered families do not have.
+    """
+    if name not in ("p_drift", "p_noise"):
+        raise ValueError(f"unknown drift family {name}")
+    layout_seed = int(seed) * 100 + int(generation)
+    config = make_world(layout_seed)
+    if name == "p_drift":
+        # docs/117 §1.1 (amendment): a MONOTONIC drift over the generation
+        # index, from a cheap body to an expensive one. A cycle was tried
+        # first and made the carry arm worthless (the previous generation's
+        # estimate is exactly one period out of date).
+        step_cost = 2.0 + 1.4 * (generation % 8) / 7.0
+    else:
+        h = (int(seed) * 1_000_003 + int(generation) * 2_654_435_761) % (2 ** 31)
+        h = (h * 48271) % (2 ** 31)
+        step_cost = 2.0 + 1.4 * (h / (2 ** 31))
+    return replace(config,
+                   passive_energy_cost=step_cost * 0.4,
+                   move_energy_cost=step_cost * 0.6)
+
+
+def _clustered_variant(config: EnvironmentConfig, cluster_count: int,
+                       ring_radius: float) -> EnvironmentConfig:
+    """Same regrouping as ``_resource_layout`` but with different cluster
+    geometry. The resource COUNT, per-resource charge and total food are
+    untouched, so the world keeps its density: only the spatial structure
+    changes. That is what makes it a TRANSFER target rather than a new
+    density regime (docs/119)."""
+    anchors = _cluster_anchors(config)[:1]
+    points = [(resource.x, resource.y) for resource in config.resources]
+    origin = config.initial_position
+    first = max(range(len(points)), key=lambda i: math.dist(points[i], origin))
+    chosen = [first]
+    while len(chosen) < cluster_count:
+        rest = [i for i in range(len(points)) if i not in chosen]
+        best = max(rest,
+                   key=lambda i: min(math.dist(points[i], points[j])
+                                     for j in chosen))
+        chosen.append(best)
+    anchors = [points[index] for index in chosen]
+    members: list[list[int]] = [[] for _ in anchors]
+    for index, resource in enumerate(config.resources):
+        nearest = min(range(len(anchors)),
+                      key=lambda a: math.dist((resource.x, resource.y),
+                                              anchors[a]))
+        members[nearest].append(index)
+    positions: dict[int, tuple[float, float]] = {}
+    for anchor, group in zip(anchors, members):
+        ordered = sorted(group, key=lambda i: (config.resources[i].x,
+                                                config.resources[i].y))
+        for position, index in enumerate(ordered):
+            angle = 2.0 * math.pi * position / max(1, len(ordered))
+            positions[index] = (
+                _clamp(anchor[0] + ring_radius * math.cos(angle)),
+                _clamp(anchor[1] + ring_radius * math.sin(angle)),
+            )
+    resources = tuple(
+        Resource(resource.entity_id, positions[index][0],
+                 positions[index][1], resource.energy)
+        for index, resource in enumerate(config.resources)
+    )
+    return replace(config, resources=resources)
+
+
+def transfer_world(kind: str, seed: int) -> EnvironmentConfig:
+    """docs/119: the three worlds of the transfer test.
+
+    ``source`` : clustered, 3 patches (the family the agent learns in)
+    ``same_density`` : clustered, 5 patches, SAME resource count and body
+        cost -> the density and the cost knowledge stay valid, only the
+        spatial structure differs
+    ``stale_cost`` : ``same_density`` with a body that now costs more, so the
+        carried cost estimate is systematically out of date
+    ``reach_tight`` / ``reach_wide`` : ``same_density`` with the body's
+        ``interaction_radius`` shrunk to 0.55 or widened to 1.4. docs/127: the
+        layout, the count and the cost stay fixed, ONLY the reach changes, so a
+        constant that was measured in the 1.0 world cannot simply be carried
+        over. Note the body change is honest: the same constant also widens the
+        hazard strike radius, so both families are harder/easier in more than
+        one way - the arm comparison inside each family is still paired.
+    ``stride_short`` / ``stride_long`` : same, for the LEG (0.7 / 1.4).
+        docs/130: the planner divides every distance by the stride, so a wrong
+        stride mis-prices every journey rather than every meal.
+    """
+    if kind not in ("source", "same_density", "stale_cost", "reach_tight", "reach_wide",
+                    "stride_short", "stride_long", "both_wrong", "both_reverse",
+                    "sense_short", "sense_long", "sparse_short", "sparse_mid",
+                    "sparse_8", "sparse_mid4", "sparse_short4",
+                    "sparse_mid6", "sparse_short6"):
+        raise ValueError(f"unknown transfer world {kind}")
+    config = make_world(int(seed))
+    if kind == "source":
+        return _resource_layout(config)
+    config = _clustered_variant(config, cluster_count=5, ring_radius=0.9)
+    if kind == "stale_cost":
+        config = replace(config,
+                         passive_energy_cost=config.passive_energy_cost * 1.4,
+                         move_energy_cost=config.move_energy_cost * 1.4)
+    if kind == "reach_tight":
+        config = replace(config, interaction_radius=0.55)
+    elif kind == "reach_wide":
+        config = replace(config, interaction_radius=1.4)
+    elif kind == "stride_short":
+        config = replace(config, max_move_distance=0.7)
+    elif kind == "stride_long":
+        config = replace(config, max_move_distance=1.4)
+    elif kind == "both_wrong":
+        # docs/134: BOTH body constants are wrong at once (reach wider than the
+        # prior, leg shorter than the prior). The two self-calibration loops run
+        # in the same life here, which is the only way to see interference.
+        config = replace(config, interaction_radius=1.4, max_move_distance=0.7)
+    elif kind == "both_reverse":
+        # docs/134 §5: the opposite mismatch - a leg LONGER than the arm. A step
+        # of 1.4 can jump clean over a resource that pays at 0.55, so this is
+        # where the two measurement loops should collide.
+        config = replace(config, interaction_radius=0.55, max_move_distance=1.4)
+    elif kind == "sense_short":
+        # docs/135: sensing radius 2.5 against the hand-written prior 4.0
+        config = replace(config, sensor_radius=2.5)
+    elif kind == "sense_long":
+        config = replace(config, sensor_radius=6.0)
+    elif kind == "sparse_short":
+        # docs/139: low density with the SAME total food energy (6 x 100 instead
+        # of 24 x 25). Pure thinning starved every arm (0.000), which measures
+        # hunger, not a loose bound.
+        config = replace(config, sensor_radius=2.5, resources=tuple(
+            Resource(r.entity_id, r.x, r.y, 100.0) for r in config.resources[::4]))
+    elif kind == "sparse_mid":
+        # docs/139: intermediate density, same total energy (12 x 50).
+        config = replace(config, sensor_radius=2.5, resources=tuple(
+            Resource(r.entity_id, r.x, r.y, 50.0) for r in config.resources[::2]))
+    elif kind == "sparse_8":
+        # docs/141: a density never used for sense_lo (8 x 75, total 600).
+        config = replace(config, sensor_radius=2.5, resources=tuple(
+            Resource(r.entity_id, r.x, r.y, 75.0) for r in config.resources[::3]))
+    elif kind == "sparse_mid4":
+        # docs/143: truth radius 4.0 at the 12-resource density.
+        config = replace(config, sensor_radius=4.0, resources=tuple(
+            Resource(r.entity_id, r.x, r.y, 50.0) for r in config.resources[::2]))
+    elif kind == "sparse_short4":
+        config = replace(config, sensor_radius=4.0, resources=tuple(
+            Resource(r.entity_id, r.x, r.y, 100.0) for r in config.resources[::4]))
+    elif kind == "sparse_mid6":
+        # docs/143: truth radius 6.0 at the 12-resource density.
+        config = replace(config, sensor_radius=6.0, resources=tuple(
+            Resource(r.entity_id, r.x, r.y, 50.0) for r in config.resources[::2]))
+    elif kind == "sparse_short6":
+        config = replace(config, sensor_radius=6.0, resources=tuple(
+            Resource(r.entity_id, r.x, r.y, 100.0) for r in config.resources[::4]))
+    return config
+
+
 def recovery_metrics(records: list[dict], horizon: int) -> dict[str, object]:
     """docs/09 §5.2 recovery metrics, recomputed from an episode event log.
 

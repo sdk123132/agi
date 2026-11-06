@@ -264,6 +264,17 @@ def run_episode(
             prediction = getattr(controller, "last_prediction", None)
             if prediction is not None:
                 payload["predicted_outcome"] = dict(prediction)
+            # docs/109 §2.2 (registered decision): two OPTIONAL fields, no
+            # existing required field changes, so EVENT_SCHEMA_VERSION stays 1
+            # and every historical episode log keeps replaying. The hash chain
+            # covers them ("not edited"); the focus_replay checker (to be
+            # written) is what makes them "actually happened".
+            focus = getattr(controller, "last_focus", None)
+            if focus is not None:
+                payload["focus"] = dict(focus)
+            self_prediction = getattr(controller, "self_pred", None)
+            if self_prediction is not None:
+                payload["self_prediction"] = dict(self_prediction)
             step_record = log.append("step", steps, payload)
             if transition_observer is not None:
                 transition_observer.on_step(
