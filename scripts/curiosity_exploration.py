@@ -102,6 +102,7 @@ class CuriosityAgent:
                  mark_density_gate: float | None = None,
                  mark_gate_rho: str = "cells",
                  gate_trace: bool = False,
+                 mark_gate_min_cells: int = 0,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -141,6 +142,9 @@ class CuriosityAgent:
         # (t, r_lo, rho_gate, expect, open) to self.gate_trace. It never changes
         # a decision; default False leaves the 138-147 paths untouched.
         self.gate_trace_enabled = bool(gate_trace)
+        # docs/149: minimum evidence before the gate may open (cumulative new
+        # cells). 0 = 146/147/148 behaviour; the prior alone can no longer open it.
+        self.mark_gate_min_cells = int(mark_gate_min_cells)
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -389,6 +393,7 @@ class CuriosityAgent:
 
     # -- perception ------------------------------------------------------
     def _mark_cells(self, pos: tuple[float, float]) -> None:
+        _trace_row = None
         if self.mark_mode == "lo":
             # docs/138: record only the disc the body has actually shown. The
             # farthest visible resource is a lower bound on the true radius;
@@ -401,12 +406,11 @@ class CuriosityAgent:
                 # its way: an upward mark is paid for only by expected contents.
                 _rho = self.rho_gate()
                 _expect = _rho * math.pi * r * r
-                _open = bool(r > self._sense_prior_v and _expect >= self.mark_density_gate)
+                _open = bool(r > self._sense_prior_v and _expect >= self.mark_density_gate
+                             and self.new_cells_seen >= self.mark_gate_min_cells)
                 if self.gate_trace is not None:
-                    self.gate_trace.append((self.t, r, _rho, _expect, 1 if _open else 0))
-                if _open:
-                    pass
-                else:
+                    _trace_row = [self.t, r, _rho, _expect, 1 if _open else 0]
+                if not _open:
                     r = min(r, self._sense_prior_v)
             elif self.mark_cap_prior:
                 r = min(r, self._sense_prior_v)
@@ -421,6 +425,7 @@ class CuriosityAgent:
                 for j in range(max(0, int(pos[1] - rf)), min(GRID_N - 1, int(pos[1] + rf)) + 1):
                     if math.hypot(i + 0.5 - pos[0], j + 0.5 - pos[1]) <= rf:
                         self.free_cells.add((i, j))
+        _added = 0
         for i in range(max(0, int(pos[0] - r)), min(GRID_N - 1, int(pos[0] + r)) + 1):
             for j in range(max(0, int(pos[1] - r)), min(GRID_N - 1, int(pos[1] + r)) + 1):
                 key = (i, j)
@@ -430,6 +435,7 @@ class CuriosityAgent:
                 if key not in self.obs_cells:
                     self.obs_cells[key] = 1
                     self.new_cells_seen += 1
+                    _added += 1
                     self.frontier.discard(key)
                     for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                         nb = (i + di, j + dj)
@@ -438,6 +444,9 @@ class CuriosityAgent:
                             self.frontier.add(nb)
                 else:
                     self.obs_cells[key] += 1
+        if _trace_row is not None:
+            _trace_row.append(_added)
+            self.gate_trace.append(tuple(_trace_row))
 
     def _perceive(self, obs: Observation) -> None:
         self.t = obs.step
