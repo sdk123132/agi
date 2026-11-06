@@ -111,6 +111,7 @@ class CuriosityAgent:
                  life_horizon: int = 0,
                  plan_full_lo: bool = False,
                  mark_extra_near: int = 0,
+                 frontier_value_hook=None,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -178,6 +179,10 @@ class CuriosityAgent:
         # lie within mark_extra_near (Chebyshev) of a currently-visible resource.
         # 0 = legacy (record the whole disc).
         self.mark_extra_near = int(mark_extra_near)
+        # docs/180: optional learnable carrier for the frontier-value term.
+        # `hook(new_cells, steps, dist, agent) -> predicted meals in W steps`.
+        # None = the hand-written `new_cells * rho_hat` term (legacy behaviour).
+        self.frontier_value_hook = frontier_value_hook
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -1215,7 +1220,11 @@ class CuriosityAgent:
                     if (ii, jj) not in self.obs_cells
                     and math.hypot(ii + 0.5 - cx, jj + 0.5 - cy) <= r
                 )
-                value = new_cells * self.rho_hat() * self.meal - steps * self.step_cost
+                if self.frontier_value_hook is not None:
+                    value = (self.frontier_value_hook(new_cells, steps, d, self, energy) * self.meal
+                             - steps * self.step_cost)
+                else:
+                    value = new_cells * self.rho_hat() * self.meal - steps * self.step_cost
                 if value > front_value and steps * self.step_cost < energy - 0.5:
                     front_value, front_target = value, (cx, cy)
 
