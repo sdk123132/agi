@@ -104,6 +104,9 @@ class CuriosityAgent:
                  gate_trace: bool = False,
                  mark_gate_min_cells: int = 0,
                  mark_ratio: float = 0.0,
+                 mark_ratio_dense: float = 0.0,
+                 mark_ratio_sparse: float = 0.0,
+                 mark_ratio_split: float = 0.04,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -150,6 +153,13 @@ class CuriosityAgent:
         # only when the free lower bound is at least mark_ratio x the prior.
         # 0.0 = legacy (no ratio gate). Density and counts are not consulted.
         self.mark_ratio = float(mark_ratio)
+        # docs/154: adaptive geometric band. When mark_ratio_sparse > 0 the ratio
+        # is chosen per step from the agent's own density estimate:
+        #   rho_hat >= split -> mark_ratio_dense, else mark_ratio_sparse.
+        # All defaults are 0 -> legacy behaviour.
+        self.mark_ratio_dense = float(mark_ratio_dense)
+        self.mark_ratio_sparse = float(mark_ratio_sparse)
+        self.mark_ratio_split = float(mark_ratio_split)
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -413,10 +423,14 @@ class CuriosityAgent:
                 # (r_lo >= mark_ratio * prior) -- both must hold.
                 _rho = self.rho_gate()
                 _expect = _rho * math.pi * r * r
+                _k = self.mark_ratio
+                if self.mark_ratio_sparse > 0.0:
+                    _k = (self.mark_ratio_dense if self.rho_hat() >= self.mark_ratio_split
+                          else self.mark_ratio_sparse)
                 _open = bool(r > self._sense_prior_v and _expect >= self.mark_density_gate
                              and self.new_cells_seen >= self.mark_gate_min_cells
-                             and (self.mark_ratio <= 0.0
-                                  or r >= self.mark_ratio * self._sense_prior_v))
+                             and (_k <= 0.0
+                                  or r >= _k * self._sense_prior_v))
                 if self.gate_trace is not None:
                     _trace_row = [self.t, r, _rho, _expect, 1 if _open else 0]
                 if not _open:
