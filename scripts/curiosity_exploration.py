@@ -101,6 +101,7 @@ class CuriosityAgent:
                  mark_cap_prior: bool = False,
                  mark_density_gate: float | None = None,
                  mark_gate_rho: str = "cells",
+                 gate_trace: bool = False,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -136,6 +137,10 @@ class CuriosityAgent:
         # gate compares the expected contents of the SAME disc it would record.
         # rho_hat() itself is untouched (it also drives frontier value).
         self.mark_gate_rho = mark_gate_rho
+        # docs/148: pure recording. When True, every gate decision appends
+        # (t, r_lo, rho_gate, expect, open) to self.gate_trace. It never changes
+        # a decision; default False leaves the 138-147 paths untouched.
+        self.gate_trace_enabled = bool(gate_trace)
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -299,6 +304,7 @@ class CuriosityAgent:
         self.discovered = 0
         self.new_cells_seen = 0
         self.free_cells: set[tuple[int, int]] = set()   # docs/147, only in "free"
+        self.gate_trace = [] if self.gate_trace_enabled else None
         self.sigma = 0.4                     # self-measured sensor noise
         self.field: dict[tuple[int, int], float] = {}  # discovery evidence
         self.t = 0
@@ -393,8 +399,12 @@ class CuriosityAgent:
             if self.mark_density_gate is not None:
                 # docs/146: keep the safe cap unless this particular disc earns
                 # its way: an upward mark is paid for only by expected contents.
-                if r > self._sense_prior_v and \
-                        self.rho_gate() * math.pi * r * r >= self.mark_density_gate:
+                _rho = self.rho_gate()
+                _expect = _rho * math.pi * r * r
+                _open = bool(r > self._sense_prior_v and _expect >= self.mark_density_gate)
+                if self.gate_trace is not None:
+                    self.gate_trace.append((self.t, r, _rho, _expect, 1 if _open else 0))
+                if _open:
                     pass
                 else:
                     r = min(r, self._sense_prior_v)
