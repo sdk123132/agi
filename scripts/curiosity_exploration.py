@@ -100,6 +100,7 @@ class CuriosityAgent:
                  plan_min_lo: bool = False, plan_gate: float = 0.0,
                  mark_cap_prior: bool = False,
                  mark_density_gate: float | None = None,
+                 mark_gate_rho: str = "cells",
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -130,6 +131,11 @@ class CuriosityAgent:
         # None = legacy behaviour (138-144 path untouched).
         self.mark_density_gate = None if mark_density_gate is None \
             else float(mark_density_gate)
+        # docs/147: WHICH density the gate reads. "cells" = rho_hat() (146);
+        # "free" = (discovered+3)/(cells ever inside the r_lo disc + 50), so the
+        # gate compares the expected contents of the SAME disc it would record.
+        # rho_hat() itself is untouched (it also drives frontier value).
+        self.mark_gate_rho = mark_gate_rho
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -292,6 +298,7 @@ class CuriosityAgent:
         self.depleted: set[str] = set()
         self.discovered = 0
         self.new_cells_seen = 0
+        self.free_cells: set[tuple[int, int]] = set()   # docs/147, only in "free"
         self.sigma = 0.4                     # self-measured sensor noise
         self.field: dict[tuple[int, int], float] = {}  # discovery evidence
         self.t = 0
@@ -387,7 +394,7 @@ class CuriosityAgent:
                 # docs/146: keep the safe cap unless this particular disc earns
                 # its way: an upward mark is paid for only by expected contents.
                 if r > self._sense_prior_v and \
-                        self.rho_hat() * math.pi * r * r >= self.mark_density_gate:
+                        self.rho_gate() * math.pi * r * r >= self.mark_density_gate:
                     pass
                 else:
                     r = min(r, self._sense_prior_v)
@@ -395,6 +402,15 @@ class CuriosityAgent:
                 r = min(r, self._sense_prior_v)
         else:
             r = self.sensor_r if self.body_sensor_r is None else self.body_sensor_r
+        if self.mark_gate_rho == "free" and self.mark_mode == "lo":
+            # docs/147: count the disc the FREE LOWER BOUND covers, never the
+            # capped recording disc -- numerator and denominator must share a
+            # disc, otherwise the (6/4)^2 inflation opens the gate late.
+            rf = self.sense_lo if self.sense_lo > self.mark_floor else self.mark_floor
+            for i in range(max(0, int(pos[0] - rf)), min(GRID_N - 1, int(pos[0] + rf)) + 1):
+                for j in range(max(0, int(pos[1] - rf)), min(GRID_N - 1, int(pos[1] + rf)) + 1):
+                    if math.hypot(i + 0.5 - pos[0], j + 0.5 - pos[1]) <= rf:
+                        self.free_cells.add((i, j))
         for i in range(max(0, int(pos[0] - r)), min(GRID_N - 1, int(pos[0] + r)) + 1):
             for j in range(max(0, int(pos[1] - r)), min(GRID_N - 1, int(pos[1] + r)) + 1):
                 key = (i, j)
@@ -482,6 +498,12 @@ class CuriosityAgent:
         exploration, data-driven convergence.
         """
         return (self.discovered + self.rho_prior_counts) / (self.new_cells_seen + 50.0)
+
+    def rho_gate(self) -> float:
+        """docs/147: the density the GATE reads; identical to rho_hat by default."""
+        if self.mark_gate_rho == "free":
+            return (self.discovered + self.rho_prior_counts) / (len(self.free_cells) + 50.0)
+        return self.rho_hat()
 
     def _deposit(self, x: float, y: float) -> None:
         """v0.2: a discovery raises expected density AROUND the find.
