@@ -406,23 +406,27 @@ class CuriosityAgent:
             # 0.5 marks NOTHING (a grid centre is 0.707 from a corner position),
             # which leaves the frontier empty and the agent resting to death.
             r = self.sense_lo if self.sense_lo > self.mark_floor else self.mark_floor
-            if self.mark_ratio > 0.0:
+            if self.mark_density_gate is not None:
+                # docs/146: keep the safe cap unless this particular disc earns
+                # its way: an upward mark is paid for only by expected contents.
+                # docs/153: optionally ALSO require the geometric condition
+                # (r_lo >= mark_ratio * prior) -- both must hold.
+                _rho = self.rho_gate()
+                _expect = _rho * math.pi * r * r
+                _open = bool(r > self._sense_prior_v and _expect >= self.mark_density_gate
+                             and self.new_cells_seen >= self.mark_gate_min_cells
+                             and (self.mark_ratio <= 0.0
+                                  or r >= self.mark_ratio * self._sense_prior_v))
+                if self.gate_trace is not None:
+                    _trace_row = [self.t, r, _rho, _expect, 1 if _open else 0]
+                if not _open:
+                    r = min(r, self._sense_prior_v)
+            elif self.mark_ratio > 0.0:
                 # docs/152: purely geometric permission (r_lo >= k * prior).
                 _open = bool(r > self._sense_prior_v
                              and r >= self.mark_ratio * self._sense_prior_v)
                 if self.gate_trace is not None:
                     _trace_row = [self.t, r, 0.0, 0.0, 1 if _open else 0]
-                if not _open:
-                    r = min(r, self._sense_prior_v)
-            elif self.mark_density_gate is not None:
-                # docs/146: keep the safe cap unless this particular disc earns
-                # its way: an upward mark is paid for only by expected contents.
-                _rho = self.rho_gate()
-                _expect = _rho * math.pi * r * r
-                _open = bool(r > self._sense_prior_v and _expect >= self.mark_density_gate
-                             and self.new_cells_seen >= self.mark_gate_min_cells)
-                if self.gate_trace is not None:
-                    _trace_row = [self.t, r, _rho, _expect, 1 if _open else 0]
                 if not _open:
                     r = min(r, self._sense_prior_v)
             elif self.mark_cap_prior:
