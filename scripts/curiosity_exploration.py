@@ -110,6 +110,7 @@ class CuriosityAgent:
                  gate_after_frac: float = 0.0,
                  life_horizon: int = 0,
                  plan_full_lo: bool = False,
+                 mark_extra_near: int = 0,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -172,6 +173,11 @@ class CuriosityAgent:
         # exceed the prior (max(prior, sense_lo)); the recording radius is
         # governed independently (mark_cap_prior / gate). Default False.
         self.plan_full_lo = bool(plan_full_lo)
+        # docs/162: change WHICH cells get recorded beyond the prior. When >0,
+        # cells farther than the prior from the agent are only recorded if they
+        # lie within mark_extra_near (Chebyshev) of a currently-visible resource.
+        # 0 = legacy (record the whole disc).
+        self.mark_extra_near = int(mark_extra_near)
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -336,6 +342,7 @@ class CuriosityAgent:
         self.new_cells_seen = 0
         self.free_cells: set[tuple[int, int]] = set()   # docs/147, only in "free"
         self.gate_trace = [] if self.gate_trace_enabled else None
+        self._vis_res: list[tuple[float, float]] = []
         self.sigma = 0.4                     # self-measured sensor noise
         self.field: dict[tuple[int, int], float] = {}  # discovery evidence
         self.t = 0
@@ -471,12 +478,17 @@ class CuriosityAgent:
                     if math.hypot(i + 0.5 - pos[0], j + 0.5 - pos[1]) <= rf:
                         self.free_cells.add((i, j))
         _added = 0
+        _restrict_extra = self.mark_extra_near > 0 and r > self._sense_prior_v
         for i in range(max(0, int(pos[0] - r)), min(GRID_N - 1, int(pos[0] + r)) + 1):
             for j in range(max(0, int(pos[1] - r)), min(GRID_N - 1, int(pos[1] + r)) + 1):
                 key = (i, j)
                 cx, cy = i + 0.5, j + 0.5
                 if math.hypot(cx - pos[0], cy - pos[1]) > r:
                     continue
+                if _restrict_extra and math.hypot(cx - pos[0], cy - pos[1]) > self._sense_prior_v:
+                    if not any(max(abs(cx - vx), abs(cy - vy)) <= self.mark_extra_near
+                               for vx, vy in self._vis_res):
+                        continue
                 if key not in self.obs_cells:
                     self.obs_cells[key] = 1
                     self.new_cells_seen += 1
@@ -532,6 +544,8 @@ class CuriosityAgent:
                 d = math.hypot(pos[0] - e.x, pos[1] - e.y)
                 if d > self.sense_lo:
                     self.sense_lo = d
+            if self.mark_extra_near > 0:
+                self._vis_res = [(e.x, e.y) for e in obs.visible_resources]
             if self.plan_full_lo and self.sense_lo > 0:
                 # docs/161: planning uses the free lower bound even above prior.
                 self.sensor_r = max(self._sense_prior_v, self.sense_lo)
