@@ -109,6 +109,7 @@ class CuriosityAgent:
                  mark_ratio_split: float = 0.04,
                  gate_after_frac: float = 0.0,
                  life_horizon: int = 0,
+                 plan_full_lo: bool = False,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -167,6 +168,10 @@ class CuriosityAgent:
         # Both default to 0 -> legacy behaviour.
         self.gate_after_frac = float(gate_after_frac)
         self.life_horizon = int(life_horizon)
+        # docs/161: planning-only uncapping. When True the PLANNING radius may
+        # exceed the prior (max(prior, sense_lo)); the recording radius is
+        # governed independently (mark_cap_prior / gate). Default False.
+        self.plan_full_lo = bool(plan_full_lo)
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -527,7 +532,10 @@ class CuriosityAgent:
                 d = math.hypot(pos[0] - e.x, pos[1] - e.y)
                 if d > self.sense_lo:
                     self.sense_lo = d
-            if self.plan_min_lo and self.sense_lo > 0:
+            if self.plan_full_lo and self.sense_lo > 0:
+                # docs/161: planning uses the free lower bound even above prior.
+                self.sensor_r = max(self._sense_prior_v, self.sense_lo)
+            elif self.plan_min_lo and self.sense_lo > 0:
                 # docs/138: the body's free lower bound. Never plan with a radius
                 # larger than the farthest thing actually seen (and never above
                 # the prior). Over-estimating the radius is the costly direction.
