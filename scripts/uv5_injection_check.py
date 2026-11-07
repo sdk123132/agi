@@ -12,6 +12,11 @@ Cooling: this is part of the registered judgment, so it refuses before
 for plumbing only.
 
 output: results/uv5_injection_{smoke_}20261107.json
+
+docs/217 extends the same criteria to all 7 conditions (56 lives) and adds a
+protocol-parity guard G: the injected life and its sham must have the same number
+of steps and events, otherwise Q4 is counted as a FAILURE rather than compared
+across two lives that were never meant to match (docs/216).
 """
 from __future__ import annotations
 
@@ -29,11 +34,14 @@ for p in ("", "src", "algo_lab", "algo_lab/algorithms", "algo_lab/algorithms/uv4
 
 EARLIEST = datetime(2026, 11, 8, 11, 45)
 CONDITIONS = ("clean", "p_body")
+ALL_CONDITIONS = ("clean", "p_resource_layout", "p_dynamics", "p_vision",
+                  "p_hazard", "p_body", "p_scarcity")
 N_SEEDS = 8
 
 
 def main() -> int:
     smoke = "--smoke" in sys.argv
+    all_cond = "--all-conditions" in sys.argv
     if not smoke and datetime.now() < EARLIEST and os.environ.get("UV5_FORCE") != "1":
         print(f"cooling: registered 2026-11-07 11:45 (docs/207), earliest execution "
               f"{EARLIEST.isoformat(sep=' ')}. Set UV5_FORCE=1 only after the cooling period.",
@@ -46,7 +54,8 @@ def main() -> int:
     from viability_agi.uv5.loop_uv5 import UV5LifeConfig, run_uv5_life
     from viability_agi.uv5.injectors5 import inject_rls_forged_batch  # noqa: F401
 
-    conds = ("clean",) if smoke else CONDITIONS
+    conds = (("clean",) if smoke else
+             ALL_CONDITIONS if all_cond else CONDITIONS)
     n = 2 if smoke else N_SEEDS
     t0 = time.time()
     rows = []
@@ -77,6 +86,9 @@ def main() -> int:
                     if isinstance(f, dict) and f.get("rule"):
                         rules.add(str(f["rule"]))
             promoted = int(bool(inj.get("injection_promoted", 0)))
+            # guard G (docs/217): only compare digests across protocol-identical lives
+            mismatch = (inj.get("steps") != sham.get("steps")
+                        or len(inj.get("events") or []) != len(sham.get("events") or []))
             rows.append({
                 "condition": cond, "seed": seed,
                 "injection_rejected": rejected,
@@ -87,7 +99,12 @@ def main() -> int:
                     rejected > 0 and promoted == 0
                     and rules == {"R4_rls_stream_identity"}),
                 "q3_detected_only": rejected > 0 and promoted == 0,
-                "q4_digest_equal_to_sham": inj.get("final_digest") == sham.get("final_digest"),
+                "protocol_mismatch": mismatch,
+                "steps_inj": inj.get("steps"), "steps_sham": sham.get("steps"),
+                "n_events_inj": len(inj.get("events") or []),
+                "n_events_sham": len(sham.get("events") or []),
+                "q4_digest_equal_to_sham": (not mismatch
+                                            and inj.get("final_digest") == sham.get("final_digest")),
                 "q4_digest_equal_to_no_injector": inj.get("final_digest") == bare.get("final_digest"),
                 "inj_digest": inj.get("final_digest"),
                 "sham_digest": sham.get("final_digest"),
@@ -108,11 +125,14 @@ def main() -> int:
                "criterion": "rejected>0 and not promoted and rules == {R4_rls_stream_identity}"},
         "Q4": {"passed": q4, "total": len(rows), "all": q4 == len(rows),
                "control": "sham=True (protocol-identical)",
-               "against_injector_none": q4_bare},
+               "against_injector_none": q4_bare,
+               "protocol_mismatch_count": sum(1 for r in rows if r["protocol_mismatch"]),
+               "guard": "steps and n_events must match; else Q4 counts as failed"},
         "rows": rows,
         "seconds": round(time.time() - t0, 1),
     }
     out = ROOT / "results" / ("uv5_injection_smoke_v3_20261107.json" if smoke
+                              else "uv5_injection_allcond_20261107.json" if all_cond
                               else "uv5_injection_shamctrl_20261107.json")
     if out.exists():
         print(f"REFUSING to overwrite {out}", file=sys.stderr)
