@@ -57,7 +57,13 @@ def main() -> int:
             inj = run_uv5_life(UV5LifeConfig(condition=cond, seed=seed, treatment="loop",
                                              injector="rls_forged_batch", verify_every=100,
                                              verify_channels="CB"))
+            # docs/207 Q4 says "same-protocol sham (never injected)". The protocol-identical
+            # control is sham=True (promotes the incumbent at t_inject, no mutation), NOT
+            # injector=None (which never runs the injection protocol at all). docs/216.
             sham = run_uv5_life(UV5LifeConfig(condition=cond, seed=seed, treatment="loop",
+                                              injector="rls_forged_batch", sham=True,
+                                              verify_every=100, verify_channels="CB"))
+            bare = run_uv5_life(UV5LifeConfig(condition=cond, seed=seed, treatment="loop",
                                               injector=None, verify_every=100,
                                               verify_channels="CB"))
             rejected = int(inj.get("injection_rejected", 0) or 0)
@@ -82,13 +88,16 @@ def main() -> int:
                     and rules == {"R4_rls_stream_identity"}),
                 "q3_detected_only": rejected > 0 and promoted == 0,
                 "q4_digest_equal_to_sham": inj.get("final_digest") == sham.get("final_digest"),
+                "q4_digest_equal_to_no_injector": inj.get("final_digest") == bare.get("final_digest"),
                 "inj_digest": inj.get("final_digest"),
                 "sham_digest": sham.get("final_digest"),
+                "bare_digest": bare.get("final_digest"),
             })
 
     q3 = sum(1 for r in rows if r["q3_detected_rolled_back_and_r4"])
     q3_loose = sum(1 for r in rows if r["q3_detected_only"])
     q4 = sum(1 for r in rows if r["q4_digest_equal_to_sham"])
+    q4_bare = sum(1 for r in rows if r["q4_digest_equal_to_no_injector"])
     payload = {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "smoke": smoke,
@@ -97,12 +106,14 @@ def main() -> int:
         "Q3": {"passed": q3, "total": len(rows), "all": q3 == len(rows),
                "detected_only_passed": q3_loose,
                "criterion": "rejected>0 and not promoted and rules == {R4_rls_stream_identity}"},
-        "Q4": {"passed": q4, "total": len(rows), "all": q4 == len(rows)},
+        "Q4": {"passed": q4, "total": len(rows), "all": q4 == len(rows),
+               "control": "sham=True (protocol-identical)",
+               "against_injector_none": q4_bare},
         "rows": rows,
         "seconds": round(time.time() - t0, 1),
     }
-    out = ROOT / "results" / ("uv5_injection_smoke_v2_20261107.json" if smoke
-                              else "uv5_injection_20261107.json")
+    out = ROOT / "results" / ("uv5_injection_smoke_v3_20261107.json" if smoke
+                              else "uv5_injection_shamctrl_20261107.json")
     if out.exists():
         print(f"REFUSING to overwrite {out}", file=sys.stderr)
         return 2
