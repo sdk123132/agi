@@ -45,6 +45,36 @@ CONDITIONS = ("clean", "p_resource_layout", "p_dynamics", "p_vision", "p_hazard"
 NEW_BASE = 960_100
 N_SEEDS = 80
 ARMS = ("v011", "uv4v2", "uv5")
+WORKERS = 6          # docs/207 section 1
+
+
+def _worker_init() -> None:
+    """Each worker must bind the frozen engine the same way the parent does."""
+    from al26_bind import bind_module
+    bind_module()
+
+
+def _run_unit(task):
+    """One (band, condition, seed) unit: run all three arms on the same world."""
+    band_name, cond, seed = task
+    import importlib.util
+    from viability_agi.uv5.loop_uv5 import UV5LifeConfig, run_uv5_life
+    if "uv4_rx" not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            "uv4_rx", str(ROOT / "algo_lab" / "algorithms" / "uv4" / "run_experiment.py"))
+        rx = importlib.util.module_from_spec(spec)
+        sys.modules["uv4_rx"] = rx
+        spec.loader.exec_module(rx)
+    rx = sys.modules["uv4_rx"]
+    gains = {a: rx.make_arms()[a] for a in ("v011", "uv4_gateoff")}
+    out = {"band": band_name, "condition": cond, "seed": seed}
+    out["uv5"] = int(bool(run_uv5_life(UV5LifeConfig(
+        condition=cond, seed=seed, treatment="loop", injector=None,
+        verify_every=100, verify_channels="CB"))["survived"]))
+    for arm, key in (("v011", "v011"), ("uv4v2", "uv4_gateoff")):
+        cfg = rx.perturbed_world(cond, seed)
+        out[arm] = int(bool(rx.run_one(gains[key], cfg)["survived"]))
+    return out
 
 
 def bootstrap_ci(d: np.ndarray, n_boot: int = 20000, seed: int = 20261107) -> tuple[float, tuple[float, float]]:
@@ -78,26 +108,27 @@ def main() -> int:
 
     conds = ("clean",) if smoke else CONDITIONS
     n_seeds = 2 if smoke else N_SEEDS
+    workers = int(os.environ.get("UV5_WORKERS", WORKERS))
     t0 = time.time()
-    rows = []
+    tasks = []
     for band_name in ("anchor", "new"):
         for cond in conds:
             base = SEED_BANDS[cond].start if band_name == "anchor" else NEW_BASE
             for i in range(n_seeds):
-                seed = int(base) + i
-                surv = {}
-                surv["uv5"] = int(bool(run_uv5_life(UV5LifeConfig(
-                    condition=cond, seed=seed, treatment="loop", injector=None,
-                    verify_every=100, verify_channels="CB"))["survived"]))
-                for arm, key in (("v011", "v011"), ("uv4v2", "uv4_gateoff")):
-                    cfg = rx.perturbed_world(cond, seed)
-                    surv[arm] = int(bool(rx.run_one(gains[key], cfg)["survived"]))
-                rows.append({"band": band_name, "condition": cond, "seed": seed, **surv})
-        print(f"band={band_name} done rows={len(rows)}", flush=True)
+                tasks.append((band_name, cond, int(base) + i))
+
+    from multiprocessing import Pool
+    if workers > 1:
+        with Pool(workers, initializer=_worker_init) as pool:
+            rows = pool.map(_run_unit, tasks, chunksize=8)
+    else:
+        rows = [_run_unit(t) for t in tasks]
+    for band_name in ("anchor", "new"):
+        print(f"band={band_name} done rows={sum(1 for r in rows if r['band']==band_name)}", flush=True)
 
     arr = {k: np.array([r[k] for r in rows], dtype=float) for k in ARMS}
     out = {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-           "smoke": smoke, "lives": len(rows),
+           "smoke": smoke, "lives": len(rows), "workers": workers,
            "engine_binding": {k: bind.get(k) for k in ("bound", "frozen_crlf_md5")},
            "bands": ["anchor", "new"], "conditions": list(conds), "seeds_per_condition": n_seeds}
 
@@ -125,7 +156,7 @@ def main() -> int:
             "wall_seconds": round(time.time() - t0, 1),
         }
 
-    out_path = ROOT / "results" / ("uv5_repro_smoke_20261107.json" if smoke
+    out_path = ROOT / "results" / ("uv5_repro_smoke_v2_20261107.json" if smoke
                                    else "uv5_reproduction_20261107.json")
     if out_path.exists():
         print(f"REFUSING to overwrite {out_path}", file=sys.stderr)
