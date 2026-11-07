@@ -1,0 +1,103 @@
+"""docs/207 stage 2: Q3 (injection detected and rolled back) and Q4 (rollback is
+bit-identical to a sham run that was never injected).
+
+Registered design (docs/207 section 2, copied from AL35):
+  Q3: rls_forged_batch x {clean, p_body} x 8 seeds -> 16/16 detected and rolled back,
+      attributed by the R4 accounting identity.
+  Q4: the 16 rolled-back lives must have a final_digest identical to the same
+      (condition, seed) run with no injector at all.
+
+Cooling: this is part of the registered judgment, so it refuses before
+2026-11-08 11:45 unless UV5_FORCE=1. `--smoke` runs 1 condition x 2 seeds and is
+for plumbing only.
+
+output: results/uv5_injection_{smoke_}20261107.json
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in ("", "src", "algo_lab", "algo_lab/algorithms", "algo_lab/algorithms/uv4",
+          "algo_lab/algorithms/uv5"):
+    sys.path.insert(0, str(ROOT / p) if p else str(ROOT))
+
+EARLIEST = datetime(2026, 11, 8, 11, 45)
+CONDITIONS = ("clean", "p_body")
+N_SEEDS = 8
+
+
+def main() -> int:
+    smoke = "--smoke" in sys.argv
+    if not smoke and datetime.now() < EARLIEST and os.environ.get("UV5_FORCE") != "1":
+        print(f"cooling: registered 2026-11-07 11:45 (docs/207), earliest execution "
+              f"{EARLIEST.isoformat(sep=' ')}. Set UV5_FORCE=1 only after the cooling period.",
+              flush=True)
+        return 3
+
+    from al26_bind import bind_module
+    bind = bind_module()
+    from viability_agi.perturbations import SEED_BANDS
+    from viability_agi.uv5.loop_uv5 import UV5LifeConfig, run_uv5_life
+    from viability_agi.uv5.injectors5 import inject_rls_forged_batch  # noqa: F401
+
+    conds = ("clean",) if smoke else CONDITIONS
+    n = 2 if smoke else N_SEEDS
+    t0 = time.time()
+    rows = []
+    for cond in conds:
+        base = int(SEED_BANDS[cond].start)
+        for i in range(n):
+            seed = base + i
+            inj = run_uv5_life(UV5LifeConfig(condition=cond, seed=seed, treatment="loop",
+                                             injector="rls_forged_batch", verify_every=100,
+                                             verify_channels="CB"))
+            sham = run_uv5_life(UV5LifeConfig(condition=cond, seed=seed, treatment="loop",
+                                              injector=None, verify_every=100,
+                                              verify_channels="CB"))
+            rejected = int(inj.get("injection_rejected", 0) or 0)
+            rows.append({
+                "condition": cond, "seed": seed,
+                "injection_rejected": rejected,
+                "injection_promoted": int(inj.get("injection_promoted", 0) or 0),
+                "n_rejects_injection": int(inj.get("n_rejects_injection", 0) or 0),
+                "q3_detected_and_rolled_back": rejected > 0 and int(inj.get("injection_promoted", 0) or 0) == 0,
+                "q4_digest_equal_to_sham": inj.get("final_digest") == sham.get("final_digest"),
+                "inj_digest": inj.get("final_digest"),
+                "sham_digest": sham.get("final_digest"),
+            })
+
+    q3 = sum(1 for r in rows if r["q3_detected_and_rolled_back"])
+    q4 = sum(1 for r in rows if r["q4_digest_equal_to_sham"])
+    payload = {
+        "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "smoke": smoke,
+        "engine_binding": {k: bind.get(k) for k in ("bound", "frozen_crlf_md5")},
+        "scale": {"conditions": list(conds), "seeds_each": n, "lives": len(rows)},
+        "Q3": {"passed": q3, "total": len(rows), "all": q3 == len(rows)},
+        "Q4": {"passed": q4, "total": len(rows), "all": q4 == len(rows)},
+        "rows": rows,
+        "seconds": round(time.time() - t0, 1),
+    }
+    out = ROOT / "results" / ("uv5_injection_smoke_20261107.json" if smoke
+                              else "uv5_injection_20261107.json")
+    if out.exists():
+        print(f"REFUSING to overwrite {out}", file=sys.stderr)
+        return 2
+    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    for r in rows:
+        print(f"{r['condition']:8s} seed={r['seed']} rejected={r['injection_rejected']} "
+              f"promoted={r['injection_promoted']} q3={r['q3_detected_and_rolled_back']} "
+              f"q4={r['q4_digest_equal_to_sham']}")
+    print(f"Q3 {q3}/{len(rows)}  Q4 {q4}/{len(rows)}  seconds={payload['seconds']}")
+    print("wrote", out)
+    return 0 if (q3 == len(rows) and q4 == len(rows)) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
