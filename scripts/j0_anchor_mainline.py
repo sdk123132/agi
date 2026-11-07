@@ -49,11 +49,12 @@ def run(task):
 
 
 def main() -> int:
+    from viability_agi.perturbations import SEED_BANDS
     tasks = []
     for arm in ("v011", "v011_combo"):
         for cond in CONDITIONS:
-            for i in range(N):
-                tasks.append(("band1", cond, BAND1 + i, arm))
+            for seed in list(SEED_BANDS[cond])[:N]:
+                tasks.append(("band1", cond, seed, arm))
     for i in range(N):
         tasks.append(("band3", "p_vision", BAND3 + i, "v011_combo"))
 
@@ -84,7 +85,7 @@ def main() -> int:
     payload["all_pass"] = all(payload[k]["pass"] for k in
                               ("J0a_v011_band1", "J0b_combo_band1",
                                "J0c_combo_band3_pvision"))
-    out = ROOT / "results" / "j0_anchor_mainline_v2_20261108.json"
+    out = ROOT / "results" / "j0_anchor_mainline_v3_20261108.json"
     if out.exists():
         print("REFUSING to overwrite", out, file=sys.stderr)
         return 2
