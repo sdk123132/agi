@@ -30,10 +30,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "src"))
 
-# values transcribed from docs/180 section 2/3; each is a claim the doc makes
+# values transcribed from docs/193 (which supersedes docs/180 section 2 on window/W)
 EXPECTED = {
     "horizon": 300,
-    "window": 20,
+    "window": 5,
     "n": 200,
     "arms": ["transfer", "scratch", "null"],
     "families": ["sense_long", "sparse_short6"],
@@ -43,7 +43,7 @@ EXPECTED = {
     "source_lives": 60,
     "theta": {"sweep_cutoff": 0.95, "top_k_frontier": 12, "field_ratio_cap": 5.0,
               "cal_prior_w": 30.0, "forage_est": 1.05},
-    "earliest": "2026-11-08 00:20:00",
+    "earliest": "2026-11-08 09:00:00",
     "output": "results/l2real_neural_transfer.json",
 }
 
@@ -112,7 +112,7 @@ def main() -> int:
 
     payload = {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "target": "docs/180 L2 neural-carrier transfer judgment",
+        "target": "docs/193 L2 neural-carrier transfer judgment (v2)",
         "all_pass": all(c["pass"] for c in checks),
         "checks": checks,
         "elapsed_seconds": round(time.time() - t0, 1),

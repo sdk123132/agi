@@ -1,7 +1,13 @@
-"""docs/180 judge: transfer the 1825-param carrier from a source family to targets.
+"""docs/193 judge: transfer the 1825-param carrier from a source family to targets.
+
+Supersedes docs/180 section 2 on two points only (docs/192 Q1/Q2 approved 2026-11-07):
+  * the training window is established only when `pending` is empty, so the
+    carrier is actually trained (docs/187 found train_step fired 0 times);
+  * the window is W=5 instead of 20, so a life yields ~30-55 updates instead of ~7.
+Everything else (horizon, arms, families, bands, theta, lr, criteria) is unchanged.
 
 Enforces the docs/121 §4 cooling rule in code: refuses to run before
-2026-11-08 00:20 (registration + 24h) unless L2_FORCE=1 is set.
+2026-11-08 09:00 (docs/193 registration + 24h) unless L2_FORCE=1 is set.
 """
 from __future__ import annotations
 
@@ -24,7 +30,7 @@ from viability_agi.environment import ViabilityEnv
 from viability_agi.perturbations import transfer_world
 
 HORIZON = 300
-W = 20                      # training window (docs/180 §1)
+W = 5                       # training window (docs/193: was 20)
 THETA = {"sweep_cutoff": 0.95, "top_k_frontier": 12,
          "field_ratio_cap": 5.0, "cal_prior_w": 30.0, "forage_est": 1.05}
 SOURCE_FAMILY = "sparse_mid6"
@@ -34,7 +40,7 @@ TARGET_FAMILIES = ["sense_long", "sparse_short6"]
 BANDS = {"A": 949_100, "B": 949_600}
 N = 200
 ARMS = ["transfer", "scratch", "null"]
-EARLIEST = datetime(2026, 11, 8, 0, 20)
+EARLIEST = datetime(2026, 11, 8, 9, 0)
 
 
 def features(new_cells, steps, dist, agent, energy) -> np.ndarray:
@@ -84,7 +90,7 @@ def run_life(carrier: NeuralCarrier, cfg, learn: bool):
         obs = r.observation
         steps += 1
         meals = agent.census.get("forage", 0)
-        if box.pop("hit", False):
+        if box.pop("hit", False) and pending is None:      # docs/193: only open a window when empty
             pending = (box["x"], steps, meals)
         if pending is not None and steps - pending[1] >= W:
             if learn:
@@ -132,7 +138,7 @@ def paired(a, b):
 
 def main() -> int:
     if datetime.now() < EARLIEST and os.environ.get("L2_FORCE") != "1":
-        print("cooling: registered 2026-11-07 00:20, earliest execution %s. "
+        print("cooling: registered 2026-11-07 09:00 (docs/193), earliest execution %s. "
               "Set L2_FORCE=1 only after the cooling period."
               % EARLIEST.isoformat(sep=" "), flush=True)
         return 3
