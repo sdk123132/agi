@@ -37,6 +37,17 @@ def binom_two_sided(k: int, n: int) -> float:
     return min(1.0, sum(p for p in pmf if p <= obs + 1e-12))
 
 
+def tail_ge(k: int, n: int) -> float:
+    """P(X >= k) for X ~ Bin(n, 1/2): the plain one-sided tail (docs/403).
+
+    AL120/F175 caught this file reporting exactly 2x the correct p because the
+    tail was fed through a helper that already doubles.
+    """
+    if n == 0:
+        return 1.0
+    return sum(math.comb(n, i) for i in range(max(0, k), n + 1)) / float(2 ** n)
+
+
 def main() -> int:
     src = R / (sys.argv[1] if len(sys.argv) > 1 else "stuck_escape_rows_20261110.json")
     out_path = R / (sys.argv[2] if len(sys.argv) > 2 else "stuck_escape_20261110.json")
@@ -124,9 +135,10 @@ def main() -> int:
            "mde_observed": mde, "mde_registered": mde_ref,
            "blocks_positive": k, "blocks_negative": k_neg, "blocks_tie": k_tie,
            "blocks_n": n, "sign_n_eff": n_eff,
-           "sign_p_two_sided": (min(1.0, 2.0 * binom_two_sided(min(k, k_neg), n_eff))
+           "sign_p_one_sided": (tail_ge(k, n_eff) if n_eff else 1.0),
+           "sign_p_two_sided": (min(1.0, 2.0 * min(tail_ge(k, n_eff),
+                                                   tail_ge(n_eff - k, n_eff)))
                                 if n_eff else 1.0),
-           "sign_p_one_sided": (binom_two_sided(k, n_eff) if n_eff else 1.0),
            "verdict": verdict}
     out_path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 

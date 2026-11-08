@@ -282,31 +282,95 @@ MUTABLE = (
 
 
 def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """Stream the file: a 6 GB archive under results/ must not enter RAM."""
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
-def collect() -> dict[str, str]:
+NEW = "<new: not read>"
+CACHE = PROJECT_ROOT / "logs" / "digest_cache.json"
+
+
+def _load_cache() -> dict:
+    try:
+        return json.loads(CACHE.read_text(encoding="utf-8")).get("entries", {})
+    except Exception:
+        return {}
+
+
+def _save_cache(entries: dict) -> None:
+    try:
+        CACHE.parent.mkdir(parents=True, exist_ok=True)
+        CACHE.write_text(json.dumps({"version": 1, "entries": entries}), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def collect(known: set[str] | None = None):
+    """Hash recorded files; list unrecorded ones by name without reading them.
+
+    docs/404: two cost fixes, both semantics-preserving (same sha256, same
+    pass/fail): (1) files the manifest never recorded are listed but not read;
+    (2) digests are memoised on (size, mtime_ns) in logs/digest_cache.json,
+    because the manifest records 41,641 files / 8.56 GB including a 1.6 GB
+    archive - re-reading all of it made this gate look hung (0 CPU inside
+    read_bytes of a 6 GB file).
+    """
     entries: dict[str, str] = {}
+    skipped: list[tuple[str, int]] = []
+    cache = _load_cache()
+    fresh: dict[str, list] = {}
+
+    def handle(rel: str, path: Path) -> None:
+        if known is not None and rel not in known:
+            entries[rel] = NEW
+            skipped.append((rel, path.stat().st_size))
+            return
+        st = path.stat()
+        stamp = [st.st_size, st.st_mtime_ns]
+        hit = cache.get(rel)
+        if isinstance(hit, list) and hit[:2] == stamp:
+            entries[rel] = hit[2]
+            fresh[rel] = hit
+            return
+        value = digest(path)
+        entries[rel] = value
+        fresh[rel] = stamp + [value]
+
     for relative in FROZEN:
         path = PROJECT_ROOT / relative
         if path.exists():
-            entries[relative] = digest(path)
+            handle(relative, path)
     for directory in FROZEN_DIRS:
         for path in sorted((PROJECT_ROOT / directory).rglob("*")):
             if path.is_file():
-                entries[path.relative_to(PROJECT_ROOT).as_posix()] = digest(path)
-    return entries
+                handle(path.relative_to(PROJECT_ROOT).as_posix(), path)
+    _save_cache(fresh)
+    return entries, skipped
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="(re)freeze the manifest")
     parser.add_argument(
+        "--hash-new", action="store_true",
+        help="also hash files the manifest has never recorded (slow: GBs under results/)",
+    )
+    parser.add_argument(
         "--allow", nargs="*", default=[], help="paths whose drift is expected"
     )
     args = parser.parse_args()
 
-    current = collect()
+    recorded_pre: dict[str, str] = {}
+    if MANIFEST.exists() and not args.write and not args.hash_new:
+        recorded_pre = json.loads(MANIFEST.read_text(encoding="utf-8"))["frozen"]
+    current, skipped = collect(set(recorded_pre) if recorded_pre else None)
+    if skipped:
+        total = sum(size for _, size in skipped)
+        print(f"skipped {len(skipped)} unregistered file(s), {total / 1e9:.2f} GB not read")
     if args.write:
         MANIFEST.write_text(
             json.dumps(
