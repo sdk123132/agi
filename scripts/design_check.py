@@ -39,6 +39,19 @@ CONTROL_PATTERNS = [
     (r"controlling for steps", "steps are post-treatment; use the pre-treatment variable"),
 ]
 
+# docs/400: template v2. Two rules that only apply to NEW pre-registrations
+# (number >= 401), so historical documents are not retro-flagged:
+#   VOCAB  a doc that grants "显著优于" must also grant the negative words
+#          (docs/391 dropped the negative column when transcribing the v7 table)
+#   DOSE   a doc with device gates must state the expected dose first (F170)
+PAIR_RULES = [
+    (r"显著优于", r"显著劣于|显著更差",
+     "VOCAB: one-sided verdict table; grant 显著劣于/显著更差 as well"),
+    (r"装置门|G1", r"预期剂量",
+     "DOSE: gate without an expected dose; measure it with a probe first"),
+]
+DOC_NO = re.compile(r"(\d+)")
+
 
 def check(path: Path) -> list[tuple[str, str, int, str]]:
     txt = path.read_text(encoding="utf-8", errors="replace")
@@ -47,6 +60,11 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
     has_mde = re.search(r"MDE", txt) is not None
     if not has_mde:
         out.append(("MDE", "no MDE statement: back-solve block count with scripts/power_check.py", 0, ""))
+    m = DOC_NO.match(path.name)
+    if m and int(m.group(1)) >= 401 and "预注册" in path.name:
+        for need, also, why in PAIR_RULES:
+            if re.search(need, txt) and not re.search(also, txt):
+                out.append((why.split(":")[0], why, 0, ""))
     for i, line in enumerate(lines, 1):
         for pat, why in FORBIDDEN_DIRECTION:
             if re.search(pat, line):

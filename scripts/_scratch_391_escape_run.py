@@ -33,8 +33,10 @@ from viability_agi.perturbations import transfer_world
 
 FAMILY = "sparse_short6"
 MODE = os.environ.get("ES_MODE", "escape")   # escape (docs/391) | sweep (docs/394)
-BLOCK_BASES = [949_220, 949_300, 949_400, 949_500, 949_600,
-               949_700, 949_800, 949_900, 950_000]
+BLOCK_BASES = ([int(x) for x in os.environ["ES_BASES"].split(",")]
+               if os.environ.get("ES_BASES") else
+               [949_220, 949_300, 949_400, 949_500, 949_600,
+                949_700, 949_800, 949_900, 950_000])
 N = 32
 SCALES = [0.6, 0.8, 1.0, 1.2]
 TAG = {i + 1: b for i, b in enumerate(BLOCK_BASES)}

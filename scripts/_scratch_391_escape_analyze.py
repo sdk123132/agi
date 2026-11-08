@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import statistics as st
 import sys
 from pathlib import Path
@@ -49,9 +50,11 @@ def main() -> int:
 
     t_rows = [r for r in rows if r["arm"] == "T"]
     n_t = len(t_rows)
-    esc_steps = sum(r["escape"] for r in t_rows)
-    n_hit = sum(1 for r in t_rows if r["escape"] > 0)
-    g1 = (n_hit / n_t >= 0.5) and esc_steps >= 200
+    # docs/395: count whichever mechanism this run enabled (escape 391 | sweep 394)
+    mech = "deep_sweep" if any(r.get("deep_sweep", 0) for r in t_rows) else "escape"
+    esc_steps = sum(r.get(mech, 0) for r in t_rows)
+    n_hit = sum(1 for r in t_rows if r.get(mech, 0) > 0)
+    g1 = (n_hit / n_t >= float(os.environ.get("G1_MIN", "0.5"))) and esc_steps >= 200
 
     pairs = []
     for (blk, seed, sc, arm), rc in by.items():
@@ -60,14 +63,16 @@ def main() -> int:
         rt = by.get((blk, seed, sc, "T"))
         if rt is None:
             continue
-        if "acts" in rc and "acts" in rt:
+        if "acts" in rc and "acts" in rt and rt.get(mech, 0) > 0:
+            # docs/400: conditional on the treatment having fired at all
             pairs.append((blk, divergence(rc["acts"], rt["acts"])))
     g2 = None
     if pairs:
         divs = [x for _, x in pairs]
         g2 = {"n_pairs": len(divs), "mean_divergence": sum(divs) / len(divs),
               "pairs_any_divergence": sum(1 for x in divs if x > 0) / len(divs)}
-        g2["pass"] = g2["mean_divergence"] >= 0.10
+        g2["threshold"] = float(os.environ.get("G2_MIN", "0.10"))
+        g2["pass"] = g2["mean_divergence"] >= g2["threshold"]
 
     block_rows = []
     for blk in blocks:
@@ -88,6 +93,9 @@ def main() -> int:
     crit = T_CRIT.get(n - 1)
     half = crit * sd / math.sqrt(n) if crit else None
     k = sum(1 for x in ds if x > 0)
+    k_neg = sum(1 for x in ds if x < 0)
+    k_tie = sum(1 for x in ds if x == 0)
+    n_eff = k + k_neg          # docs/400: ties are excluded from the sign test
     mde = crit * sd / math.sqrt(n) if crit else None
     mde_ref = 2.306 * 0.0618 / math.sqrt(9)
 
@@ -97,21 +105,28 @@ def main() -> int:
         verdict = "smoke_only_no_effect_verdict"
     elif k >= 6 and mean - half > 0:
         verdict = "significant_better"
-    elif k >= 3 and mean - half > 0:
+    elif k_neg >= 6 and mean + half < 0:
+        verdict = "significant_worse"
+    elif 3 <= k <= 5 and mean - half > 0:
         verdict = "better"
+    elif 3 <= k_neg <= 5 and mean + half < 0:
+        verdict = "worse"
     elif abs(mean) < abs(mde or 0):
         verdict = "below_gate_undecidable"
     else:
         verdict = "direction_only"
 
     out = {"registry": "docs/391", "source": src.name, "n_lives": len(rows),
-           "g1_device": {"escape_steps": esc_steps, "lives_hit": n_hit,
+           "g1_device": {"mechanism": mech, "escape_steps": esc_steps, "lives_hit": n_hit,
                          "lives_T": n_t, "share_hit": n_hit / n_t, "pass": g1},
            "g2_divergence": g2, "blocks": block_rows,
            "delta_mean": mean, "delta_sd": sd, "ci95": [mean - half, mean + half] if half else None,
            "mde_observed": mde, "mde_registered": mde_ref,
-           "blocks_positive": k, "blocks_n": n,
-           "sign_p_two_sided": binom_two_sided(k, n),
+           "blocks_positive": k, "blocks_negative": k_neg, "blocks_tie": k_tie,
+           "blocks_n": n, "sign_n_eff": n_eff,
+           "sign_p_two_sided": (min(1.0, 2.0 * binom_two_sided(min(k, k_neg), n_eff))
+                                if n_eff else 1.0),
+           "sign_p_one_sided": (binom_two_sided(k, n_eff) if n_eff else 1.0),
            "verdict": verdict}
     out_path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -124,8 +139,9 @@ def main() -> int:
     for b in block_rows:
         print("  %s n=%d alive C %.3f T %.3f delta %+0.4f esc %d"
               % (b["block"], b["n_per_arm"], b["alive_C"], b["alive_T"], b["delta"], b["escape_T"]))
-    print("delta mean %+0.4f sd %.4f ci %s mde %s k=%d/%d p=%.4f"
-          % (mean, sd, out["ci95"], mde, k, n, out["sign_p_two_sided"]))
+    print("delta mean %+0.4f sd %.4f ci %s mde %s k=%d+/%d-/%d0 p2=%.4f p1=%.4f"
+          % (mean, sd, out["ci95"], mde, k, k_neg, k_tie,
+             out["sign_p_two_sided"], out["sign_p_one_sided"]))
     print("verdict", verdict)
     return 0
 
