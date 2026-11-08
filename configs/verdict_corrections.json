@@ -1,0 +1,15 @@
+{
+  "note": "docs/405 把判决词降档；results/ 只增不改，所以用覆盖层修正机读结论，不改原文件。docs/409 | F180",
+  "corrections": {
+    "results/deep_sweep_new_20261110.json": {
+      "verdict": "优于（未达显著）",
+      "doc": "docs/405",
+      "reason": "v7 的 >=6 块档要求双侧 p<0.05；本结果 p=0.0703，只能到『优于』"
+    },
+    "results/deep_sweep_new_v2_20261110.json": {
+      "verdict": "优于（未达显著）",
+      "doc": "docs/405",
+      "reason": "同上；此文件是 403 为修 p 值新生成的，生成时尚未降档"
+    }
+  }
+}

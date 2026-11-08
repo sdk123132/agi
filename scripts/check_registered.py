@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -398,7 +399,8 @@ def main() -> int:
     if MANIFEST.exists() and not args.write and not args.hash_new:
         recorded_pre = json.loads(MANIFEST.read_text(encoding="utf-8"))["frozen"]
     current, skipped, stats = collect(set(recorded_pre) if recorded_pre else None,
-                                      use_cache=not args.no_cache)
+                                      use_cache=not (args.no_cache or
+                                                     os.environ.get("CHECK_REGISTERED_NO_CACHE") == "1"))
     if skipped:
         total = sum(size for _, size in skipped)
         print(f"skipped {len(skipped)} unregistered file(s), {total / 1e9:.2f} GB not read")

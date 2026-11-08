@@ -75,6 +75,18 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
         for pat, why in CONTROL_PATTERNS:
             if re.search(pat, line, re.IGNORECASE):
                 out.append(("CONTROL", why, i, line.strip()[:90]))
+    # docs/409 | AL122-F181: the verdict vocabulary lives in v7 and nowhere else.
+    # A document may USE a verdict word but must say where it came from, and may
+    # not restate the table (four copies had already drifted apart).
+    if m and int(m.group(1)) >= 409:
+        words = ("显著优于", "显著劣于", "优于", "劣于", "低于可判门")
+        if any(w in txt for w in words) and "policy_axisA_v7" not in txt:
+            out.append(("VOCAB-SRC",
+                        "verdict words without a reference to policy_axisA_v7#verdict_vocabulary",
+                        0, ""))
+        if re.search(r"^\|\s*条件\s*\|", txt, re.M) and "显著优于" in txt:
+            out.append(("VOCAB-TABLE",
+                        "do not restate the verdict table; reference v7 instead", 0, ""))
     return out
 
 
