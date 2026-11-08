@@ -1,0 +1,22 @@
+{
+  "ruleset_id": "axisB_v0",
+  "created": "2026-11-09T10:05:00",
+  "registry": "docs/355",
+  "schema": {
+    "rule": {
+      "id": "string",
+      "when": {"feature": "energy_frac | rho_hat_x100 | log1p_frontier | time_frac | discovered_frac",
+               "op": "lt | gt",
+               "value": "number"},
+      "then": {"prefer": "frontier | chain"}
+    },
+    "evaluation": "first matching rule wins; if none matches the default below applies. The table is therefore exhaustive by construction - no fallback to the hand-written comparison inside the rules arm."
+  },
+  "rules": [
+    {"id": "r1_low_energy_go_frontier", "when": {"feature": "energy_frac", "op": "lt", "value": 0.25}, "then": {"prefer": "frontier"}},
+    {"id": "r2_sparse_world_hold_chain", "when": {"feature": "rho_hat_x100", "op": "lt", "value": 3.0}, "then": {"prefer": "chain"}},
+    {"id": "r3_no_frontier_hold_chain", "when": {"feature": "log1p_frontier", "op": "lt", "value": 0.6931}, "then": {"prefer": "chain"}}
+  ],
+  "default": {"prefer": "chain"},
+  "provenance": "hand-written v0; the point of axis B is that this file, not the code, is the writable object"
+}
