@@ -1,0 +1,39 @@
+{
+  "policy_id": "axisA_v2",
+  "created": "2026-11-09T13:05:00",
+  "registry": "docs/361",
+  "supersedes": "axisA_v1",
+  "objective": "robust_survival",
+  "objective_definition": "mean survival over segments x 4 initial-energy scales (0.6/0.8/1.0/1.2), paired within a seed block",
+  "adopted": {
+    "plan_full_lo": {
+      "value": true,
+      "evidence": {
+        "exploratory": {"delta": 0.117, "ci": [0.062, 0.172], "pairs": 256, "note": "not pre-registered, down-weighted per docs/360 section 0"},
+        "replication": {"delta": 0.059, "ci": [0.008, 0.109], "pairs": 256, "blocks": {"D1": 0.016, "D2": 0.102}, "source": "results/p3_replication_20261109.json"}
+      },
+      "scope": "sparse_short6 only; robust-survival objective only"
+    }
+  },
+  "not_adopted": {
+    "rule_table_v0": {
+      "reason": "docs/356/358/359: the 3-rule override is significantly or borderline worse than the hand-written planner (delta -0.062 then -0.047 with CI touching zero)",
+      "detail": "r2 fired ~4.8k times because rho_hat*100 is ~1.5 while its threshold was 3.0 - the rule was always true"
+    },
+    "rest_floor": {
+      "reason": "docs/341: enabling it drops the robust score from 0.562 to 0.125"
+    }
+  },
+  "engine_fix": {
+    "file": "scripts/curiosity_exploration.py",
+    "change": "plan_hook may return None meaning 'no opinion' - the hand-written comparison then stands",
+    "no_drift": "40 lives / 9727 actions, digest a82ac9cb unchanged when plan_hook is None"
+  },
+  "checks": {
+    "writable_object_named": true,
+    "feedback_from_world": true,
+    "updates_persisted": "this file plus docs/361",
+    "used_in_next_round": "plan_full_lo=true is the new baseline",
+    "heldout_separate": "two disjoint 32-seed blocks per evaluation"
+  }
+}

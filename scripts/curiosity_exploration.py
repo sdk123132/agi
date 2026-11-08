@@ -1260,10 +1260,13 @@ class CuriosityAgent:
                 life_front = st + max(0.0, e_end) / passive
             prefer_chain = min(life_chain, cap) >= min(life_front, cap)
             if self.plan_hook is not None and front_target is not None:
-                _logit = float(self.plan_hook(chain_value, front_value, self))
-                prefer_chain = _logit < 0.0
-                _k = "plan_hook_chain" if prefer_chain else "plan_hook_frontier"
-                self.census[_k] = self.census.get(_k, 0) + 1
+                _out = self.plan_hook(chain_value, front_value, self)
+                # docs/359: hook may return None to mean "no opinion" - the hand-written
+                # comparison then stands. Float return keeps the previous behaviour exactly.
+                if _out is not None:
+                    prefer_chain = float(_out) < 0.0
+                    _k = "plan_hook_chain" if prefer_chain else "plan_hook_frontier"
+                    self.census[_k] = self.census.get(_k, 0) + 1
             self.census["plan_chain" if prefer_chain else "plan_frontier"] += 1
 
         # v0.13 (b) rest_floor: the plan above pits chain against frontier but
