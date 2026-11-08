@@ -116,7 +116,8 @@ class CuriosityAgent:
                  entity_rem_buckets: int = 0,
                  stride_free_lo: bool = False, reach_free_lo: bool = False,
                  stuck_escape: bool = False, escape_k: int = 3,
-                 deep_sweep: bool = False, deep_sweep_mode: str = "priced"):
+                 deep_sweep: bool = False, deep_sweep_mode: str = "priced",
+                 deep_sweep_h: int = 12):
         self.cfg = config
         # docs/391: the switch is stored once on self; reset() only clears the
         # per-life escape state, so a restarted life keeps the arm it was built in.
@@ -129,6 +130,9 @@ class CuriosityAgent:
         # the placebo, same trigger and same one-step move with an arbitrary
         # (deterministic) heading.
         self.deep_sweep_mode = deep_sweep_mode
+        # docs/415: the horizon used to price a sweep. Default 12 reproduces the
+        # behaviour of docs/394-414 exactly; the grid varies it.
+        self.deep_sweep_h = int(deep_sweep_h)
         self.stride = config.max_move_distance
         self.inter = config.interaction_radius
         self.step_cost = config.passive_energy_cost + config.move_energy_cost
@@ -972,7 +976,7 @@ class CuriosityAgent:
         h = int((energy - 0.5) / self.step_cost)
         if h < 2:
             return None
-        h = min(h, 12)
+        h = min(h, self.deep_sweep_h)
         r = self.sensor_r
         rho = self.rho_hat()
         w, ht = float(self.cfg.width), float(self.cfg.height)
