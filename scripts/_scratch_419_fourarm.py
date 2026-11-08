@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import statistics as st
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,11 +77,12 @@ def word(s: dict) -> str:
 
 
 def main() -> int:
-    out_path = R / "fourarm_20261111.json"
+    src = R / (sys.argv[1] if len(sys.argv) > 1 else "fourarm_rows_20261111.json")
+    out_path = R / (sys.argv[2] if len(sys.argv) > 2 else "fourarm_20261111.json")
     if out_path.exists():
         print("REFUSING to overwrite", out_path)
         return 2
-    rows = json.loads((R / "fourarm_rows_20261111.json").read_text(encoding="utf-8"))["rows"]
+    rows = json.loads(src.read_text(encoding="utf-8"))["rows"]
 
     dose = {}
     for arm in ("T", "M", "S"):
