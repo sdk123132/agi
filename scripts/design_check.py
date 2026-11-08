@@ -91,9 +91,10 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
     # not a comparison. Any "A beats B" sentence needs the paired test.
     if m and int(m.group(1)) >= 421:
         if re.search(r"cell", txt, re.I) and re.search(r"最好|最优|优于|劣于|显著", txt) \
-                and "配对" not in txt:
+                and not re.search(r"配对|两样本|Welch|独立样本", txt):
             out.append(("GRID-PAIR",
-                        "cells compared without a paired test; give mean/SE/t or write 并置",
+                        "comparison without a difference+CI (paired or two-sample); "
+                        "juxtaposed significance is not a comparison",
                         0, ""))
         hits = re.findall(r"显著优于|显著劣于|低于可判门", txt)
         if len(hits) >= 3 and "主 cell" not in txt and "主cell" not in txt:
