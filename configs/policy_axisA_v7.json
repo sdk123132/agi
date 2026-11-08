@@ -1,0 +1,20 @@
+{
+  "policy_id": "axisA_v7",
+  "created": "2026-11-09T20:55:00",
+  "registry": "docs/374",
+  "supersedes": "axisA_v6",
+  "verdict_vocabulary": {
+    "1-2 blocks": {"strongest_allowed": "direction positive / direction negative", "forbidden": ["better than", "worse than", "significant"], "note": "block-level t(1) CI is ~[-0.43,+0.53]; sign test p=0.25"},
+    "3-5 blocks": {"strongest_allowed": "better / worse", "requires": "block-level t CI excludes 0 and sign test p < 0.10"},
+    ">=6 blocks": {"strongest_allowed": "significantly better / worse", "requires": "block-level t(df>=5) CI excludes 0 and sign test p < 0.05"},
+    "units": "outermost independent unit (block), never seeds within a block"
+  },
+  "ceiling_rule": "a loss larger than the headroom cannot be a ceiling artefact: headroom (1 - P0) must be compared with the loss before invoking saturation; if loss > headroom the sign is real",
+  "per_family": {
+    "sparse_short6": {"plan_full_lo": true, "evidence": "docs/371 six blocks, t(5) CI [0.0224,0.1521], sign 6/6 p=0.0156", "status": "significant (>=6 blocks)"},
+    "sense_long": {"plan_full_lo": false, "status": "direction negative (2 blocks)", "note": "docs/374: the negative is a real loss (0.094 > headroom 0.054), not saturation"},
+    "sparse_mid": {"plan_full_lo": false, "status": "direction negative (2 blocks)", "note": "docs/373 continuous objective -0.127"},
+    "sparse_8": {"plan_full_lo": false, "status": "direction negative (2 blocks)"},
+    "sparse_short": {"plan_full_lo": null, "status": "undetermined (2 blocks)"}
+  }
+}
