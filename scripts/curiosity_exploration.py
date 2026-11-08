@@ -112,6 +112,7 @@ class CuriosityAgent:
                  plan_full_lo: bool = False,
                  mark_extra_near: int = 0,
                  frontier_value_hook=None,
+                 plan_hook=None,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -183,6 +184,12 @@ class CuriosityAgent:
         # `hook(new_cells, steps, dist, agent) -> predicted meals in W steps`.
         # None = the hand-written `new_cells * rho_hat` term (legacy behaviour).
         self.frontier_value_hook = frontier_value_hook
+        # docs/326: optional learnable PLAN preference. The frontier-value slot could
+        # not move the action in sense_long (docs/299: carrier vs off = 0.005), so the
+        # carrier is offered the chain-vs-frontier comparison itself. Hook receives
+        # (chain_value, front_value, agent) and returns a logit: < 0 prefers chain,
+        # >= 0 prefers frontier. None = legacy comparison, byte-identical.
+        self.plan_hook = plan_hook
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -1252,6 +1259,11 @@ class CuriosityAgent:
                 e_end = energy - st * self.step_cost + front_eff
                 life_front = st + max(0.0, e_end) / passive
             prefer_chain = min(life_chain, cap) >= min(life_front, cap)
+            if self.plan_hook is not None and front_target is not None:
+                _logit = float(self.plan_hook(chain_value, front_value, self))
+                prefer_chain = _logit < 0.0
+                _k = "plan_hook_chain" if prefer_chain else "plan_hook_frontier"
+                self.census[_k] = self.census.get(_k, 0) + 1
             self.census["plan_chain" if prefer_chain else "plan_frontier"] += 1
 
         # v0.13 (b) rest_floor: the plan above pits chain against frontier but
