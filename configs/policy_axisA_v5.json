@@ -1,0 +1,38 @@
+{
+  "policy_id": "axisA_v5",
+  "created": "2026-11-09T16:25:00",
+  "registry": "docs/367",
+  "supersedes": "axisA_v4",
+  "objective": "robust_survival",
+  "adoption_tiers": {
+    "global_default": {
+      "requires": ">=3 families measured, each pooled delta > 0 with CI lower > 0",
+      "current": "not met (1 positive / 1 undetermined / 3 negative)"
+    },
+    "family_scoped": {
+      "requires": ">=2 independent bands x 2 blocks each, all four blocks positive, pooled CI lower > 0, action divergence >= 0.85, no saturated block",
+      "current": "met for sparse_short6 only"
+    },
+    "untested": "no default; measure before use"
+  },
+  "per_family": {
+    "sparse_short6": {
+      "plan_full_lo": true,
+      "tier": "family_scoped",
+      "bands": {
+        "949220/949260": {"delta": 0.059, "ci": [0.008, 0.109], "blocks": [0.016, 0.102], "source": "results/p3_replication_20261109.json"},
+        "949300/949340": {"delta": 0.086, "ci": [0.023, 0.152], "blocks": [0.141, 0.031], "source": "results/p3_newband_20261109.json"}
+      }
+    },
+    "sense_long": {"plan_full_lo": false, "tier": "family_scoped", "delta": -0.098, "ci": [-0.152, -0.043], "source": "results/p3_senselong_20261109.json"},
+    "sparse_mid": {"plan_full_lo": false, "tier": "family_scoped", "delta": -0.086, "ci": [-0.152, -0.020], "source": "results/p3_family_table_20261109.json"},
+    "sparse_8": {"plan_full_lo": false, "tier": "family_scoped", "delta": -0.117, "ci": [-0.184, -0.055], "source": "results/p3_family_table_20261109.json"},
+    "sparse_short": {"plan_full_lo": null, "tier": "undetermined", "delta": -0.027, "ci": [-0.078, 0.023], "source": "results/p3_family_table_20261109.json"}
+  },
+  "band_allocation": {
+    "949100-949299": "used (blocks at 120/140/180/220/260)",
+    "949300-949399": "registered and in use (300/340), remainder reserved",
+    "949600-949799": "used by earlier segment designs"
+  },
+  "cost": {"family_confirmation": "512 lives / ~11 s on ac922", "global_decision": "~5 families / ~1 min"}
+}
