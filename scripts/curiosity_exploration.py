@@ -113,6 +113,7 @@ class CuriosityAgent:
                  mark_extra_near: int = 0,
                  frontier_value_hook=None,
                  plan_hook=None,
+                 entity_rem_buckets: int = 0,
                  stride_free_lo: bool = False, reach_free_lo: bool = False):
         self.cfg = config
         self.stride = config.max_move_distance
@@ -190,6 +191,11 @@ class CuriosityAgent:
         # (chain_value, front_value, agent) and returns a logit: < 0 prefers chain,
         # >= 0 prefers frontier. None = legacy comparison, byte-identical.
         self.plan_hook = plan_hook
+        # docs/375: representation granularity for entity remaining energy.
+        # 0 = exact float (legacy, byte-identical); k>0 = k coarse levels in units of
+        # one meal. Only DECISIONS read this; the recorded rem stays exact.
+        self.entity_rem_buckets = int(entity_rem_buckets)
+
         # v0.11 sweep cutoff: when discovered >= sweep_cutoff * n_resources,
         # skip frontier sweep — late-life sweep carries near-zero information
         # value but still costs energy (esp. p_body @ 3.5/step vs 2.5/step).
@@ -343,6 +349,16 @@ class CuriosityAgent:
         self.plan = plan
         self._carry = carry
         self.reset()
+
+    def _rem_of(self, m) -> float:
+        """Remaining energy as the planner sees it (docs/375)."""
+        rem = float(m["rem"])
+        k = self.entity_rem_buckets
+        if k <= 0:
+            return rem
+        meal = max(1e-9, float(self.meal))
+        level = min(k - 1, int(rem / meal))
+        return (level + 0.5) * meal
 
     def reset(self) -> None:
         self.ents: dict[str, dict] = {}      # id -> x,y,n,rem,seen,misses
@@ -999,7 +1015,7 @@ class CuriosityAgent:
             d = math.hypot(pos[0] - m["x"], pos[1] - m["y"])
             steps = math.ceil(d / self.stride_plan)
             travel = steps * self.step_cost
-            gain = min(m["rem"], self.meal, self.cfg.max_energy - energy)
+            gain = min(self._rem_of(m), self.meal, self.cfg.max_energy - energy)
             net = gain * self._trust(eid) - travel
             if net > 0 and energy - travel > 0.5:
                 cands.append((net, eid))
@@ -1047,7 +1063,7 @@ class CuriosityAgent:
                 travel = steps * self.step_cost
                 price = (steps * self.cfg.move_energy_cost * self.price_scale
                          if self.marginal_pricing else travel)
-                gain = min(m["rem"], self.meal, self.cfg.max_energy - est)
+                gain = min(self._rem_of(m), self.meal, self.cfg.max_energy - est)
                 trust = self._trust(eid)
                 net = gain * trust - price
                 # docs/111 §1: candidate-style coupling. With couple_bonus = 0
@@ -1128,7 +1144,7 @@ class CuriosityAgent:
             if m is None:
                 continue
             d = math.hypot(pos[0] - m["x"], pos[1] - m["y"])
-            gain = min(m["rem"], self.meal, self.cfg.max_energy - energy)
+            gain = min(self._rem_of(m), self.meal, self.cfg.max_energy - energy)
             if d <= reach and gain >= 0.1 and (best is None or d < best[0]):
                 best = (d, e.entity_id)
         if best is not None:
@@ -1153,7 +1169,7 @@ class CuriosityAgent:
                 if m is None:
                     continue
                 d = math.hypot(pos[0] - m["x"], pos[1] - m["y"])
-                gain = min(m["rem"], self.meal, self.cfg.max_energy - energy)
+                gain = min(self._rem_of(m), self.meal, self.cfg.max_energy - energy)
                 if reach < d <= band and gain >= 0.1:
                     if probe is None or d < probe[0]:
                         probe = (d, e.entity_id)
@@ -1290,7 +1306,7 @@ class CuriosityAgent:
                     continue
                 d = math.hypot(pos[0] - m["x"], pos[1] - m["y"])
                 steps = math.ceil(d / self.stride_plan)
-                gain = min(m["rem"], self.meal) * self._trust(eid)
+                gain = min(self._rem_of(m), self.meal) * self._trust(eid)
                 if gain - steps * self.step_cost > 0 \
                         and (wait_target is None or d < wait_target[0]):
                     wait_target = (d, eid, m["x"], m["y"])
@@ -1333,7 +1349,7 @@ class CuriosityAgent:
                 continue
             d = math.hypot(pos[0] - m["x"], pos[1] - m["y"])
             steps = math.ceil(d / self.stride_plan)
-            gain = min(m["rem"], self.meal, self.cfg.max_energy - energy)
+            gain = min(self._rem_of(m), self.meal, self.cfg.max_energy - energy)
             price = (steps * self.cfg.move_energy_cost * self.price_scale
                      if self.marginal_pricing else steps * self.step_cost)
             value = gain * self._trust(eid) - price
