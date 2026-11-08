@@ -100,6 +100,16 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
         if len(hits) >= 3 and "主 cell" not in txt and "主cell" not in txt:
             out.append(("GRID-MAIN",
                         "many verdict words without declaring the 主 cell", 0, ""))
+    # docs/426 | AL134: stop asking a regex to tell an assertion from its denial.
+    # From 427 on, a comparison line must carry a number or an explicit ⟦…⟧ tag;
+    # the check is about FORM, not about meaning.
+    if m and int(m.group(1)) >= 427:
+        for i, line in enumerate(lines, 1):
+            if re.search(r"优于|劣于|更好|更差|最好|最优", line) \
+                    and "⟦" not in line and not re.search(r"\d", line):
+                out.append(("CMP-TAG",
+                            "comparison without a number or an inline ⟦…⟧ tag",
+                            i, line.strip()[:90]))
     return out
 
 
