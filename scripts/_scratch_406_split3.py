@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 R = ROOT / "results"
-T_CRIT = {8: 2.306}
+T_CRIT = {2: 4.303, 3: 3.182, 5: 2.571, 8: 2.306, 14: 2.145, 17: 2.110}
 
 
 def tail_ge(k: int, n: int) -> float:
