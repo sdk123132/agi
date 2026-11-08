@@ -20,6 +20,11 @@ import re
 import sys
 from pathlib import Path
 
+try:  # Windows consoles are GBK; force utf-8 so arrows/minus signs print
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 FORBIDDEN_DIRECTION = [
     (r"CI\s*不含\s*0", "direction-blind: write 'lower bound > 0' (or 'upper bound < 0') instead"),
     (r"(?<![\w>])差\s*[≥>=]+\s*0?\.\d+", "direction-blind gap threshold: state which sign counts as support"),
