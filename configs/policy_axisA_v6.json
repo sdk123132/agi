@@ -1,0 +1,36 @@
+{
+  "policy_id": "axisA_v6",
+  "created": "2026-11-09T18:55:00",
+  "registry": "docs/371",
+  "supersedes": "axisA_v5",
+  "objective": "robust_survival",
+  "statistical_unit": "block (the outermost independent unit); intervals are block-level t, with a sign test; seed-level bootstraps are descriptive only",
+  "per_family": {
+    "sparse_short6": {
+      "plan_full_lo": true,
+      "tier": "family_scoped",
+      "n_blocks": 6,
+      "block_mean": 0.0872,
+      "block_sd": 0.0618,
+      "t5_ci": [0.0224, 0.1521],
+      "sign_test_p": 0.0156,
+      "blocks": {"D1": 0.0156, "D2": 0.1016, "G1": 0.1406, "G2": 0.0312, "J1": 0.1719, "J2": 0.0625},
+      "bands": ["949220", "949300", "949400"],
+      "evidence": ["results/p3_replication_20261109.json", "results/p3_newband_20261109.json", "results/p3_thirdband_20261109.json", "results/p3_sixblock_20261109.json"]
+    },
+    "sense_long": {"plan_full_lo": false, "tier": "direction_only", "n_blocks": 2, "note": "direction negative, insufficient blocks for a block-level test"},
+    "sparse_mid": {"plan_full_lo": false, "tier": "direction_only", "n_blocks": 2, "note": "direction negative, insufficient blocks"},
+    "sparse_8": {"plan_full_lo": false, "tier": "direction_only", "n_blocks": 2, "note": "direction negative, insufficient blocks"},
+    "sparse_short": {"plan_full_lo": null, "tier": "undetermined", "n_blocks": 2, "delta": -0.027}
+  },
+  "gates": {
+    "family_scoped_adoption": ">=6 blocks, block-level t(5) lower bound > 0, sign test p < 0.05, action divergence >= 0.10, no saturated block",
+    "rejection": "same unit; with 2 blocks a rejection claim is not allowed (direction only)",
+    "global_default": ">=3 families passing the family-scoped gate"
+  },
+  "band_allocation": {
+    "949100-949299": "used",
+    "949300-949399": "used (300/340), remainder reserved",
+    "949400-949499": "registered and used (400/440), remainder reserved"
+  }
+}
