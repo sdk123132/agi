@@ -1,0 +1,39 @@
+{
+  "policy_id": "axisA_v3",
+  "created": "2026-11-09T14:10:00",
+  "registry": "docs/363",
+  "supersedes": "axisA_v2",
+  "objective": "robust_survival",
+  "principle": "configuration is selected PER FAMILY by a paired within-block test; there is no global default for untested families",
+  "per_family": {
+    "sparse_short6": {
+      "plan_full_lo": true,
+      "delta": 0.059,
+      "ci": [0.008, 0.109],
+      "pairs": 256,
+      "blocks": {"D1": 0.016, "D2": 0.102},
+      "evidence": "results/p3_replication_20261109.json (docs/361)"
+    },
+    "sense_long": {
+      "plan_full_lo": false,
+      "delta": -0.098,
+      "ci": [-0.152, -0.043],
+      "pairs": 256,
+      "blocks": {"E1": -0.141, "E2": -0.055},
+      "evidence": "results/p3_senselong_20261109.json (docs/363)"
+    }
+  },
+  "untested_families": {
+    "rule": "no default; must be measured before use",
+    "known_untested": ["sparse_short", "sparse_mid6", "sparse_mid", "p_hazard", "p_body", "p_vision", "p_dynamics", "p_resource_layout", "p_scarcity"]
+  },
+  "adoption_rule": {
+    "design": "2 disjoint blocks x 32 seeds x 4 energy scales x 2 arms, paired within block",
+    "criterion": "pooled delta > 0 and one-sided bootstrap lower bound > 0 and delta >= 0.05",
+    "cost": "512 lives, about 15 s on ac922"
+  },
+  "rejected": {
+    "rule_table_v0": "docs/356/358/359: worse or borderline worse in sparse_short6",
+    "rest_floor": "docs/341: 0.562 -> 0.125"
+  }
+}
