@@ -117,7 +117,7 @@ class CuriosityAgent:
                  stride_free_lo: bool = False, reach_free_lo: bool = False,
                  stuck_escape: bool = False, escape_k: int = 3,
                  deep_sweep: bool = False, deep_sweep_mode: str = "priced",
-                 deep_sweep_h: int = 12):
+                 deep_sweep_h: int = 12, miss_cooldown: int = 0):
         self.cfg = config
         # docs/391: the switch is stored once on self; reset() only clears the
         # per-life escape state, so a restarted life keeps the arm it was built in.
@@ -133,6 +133,11 @@ class CuriosityAgent:
         # docs/415: the horizon used to price a sweep. Default 12 reproduces the
         # behaviour of docs/394-414 exactly; the grid varies it.
         self.deep_sweep_h = int(deep_sweep_h)
+        # docs/452: a failed forage currently blacklists the resource for good
+        # (docs/451 measured 566 entity-steps where that hid real charge, once a
+        # full 100). With miss_cooldown > 0 the same event becomes a timed
+        # cooldown instead. Default 0 reproduces the old behaviour exactly.
+        self.miss_cooldown = int(miss_cooldown)
         self.stride = config.max_move_distance
         self.inter = config.interaction_radius
         self.step_cost = config.passive_energy_cost + config.move_energy_cost
@@ -1680,7 +1685,12 @@ class CuriosityAgent:
                 # settle the sweep claim the moment it pays out
                 self._close_segment()
             if gained <= 0 and self._last_forage_id and (probe is None or self.probe_deplete):
-                self.depleted.add(self._last_forage_id)
+                if self.miss_cooldown > 0:
+                    m = self.ents.get(self._last_forage_id)
+                    if m is not None:
+                        m["cool"] = self.t + self.miss_cooldown
+                else:
+                    self.depleted.add(self._last_forage_id)
             elif self._last_forage_id and gained > 0:
                 # A successful meal must debited from the REMEMBERED charge.
                 # Without this the map keeps claiming 25 per resource after it
