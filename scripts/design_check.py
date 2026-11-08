@@ -87,6 +87,18 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
         if re.search(r"^\|\s*条件\s*\|", txt, re.M) and "显著优于" in txt:
             out.append(("VOCAB-TABLE",
                         "do not restate the verdict table; reference v7 instead", 0, ""))
+    # docs/421 | AL130: a grid reports cells side by side; that is a juxtaposition,
+    # not a comparison. Any "A beats B" sentence needs the paired test.
+    if m and int(m.group(1)) >= 421:
+        if re.search(r"cell", txt, re.I) and re.search(r"最好|最优|优于|劣于|显著", txt) \
+                and "配对" not in txt:
+            out.append(("GRID-PAIR",
+                        "cells compared without a paired test; give mean/SE/t or write 并置",
+                        0, ""))
+        hits = re.findall(r"显著优于|显著劣于|低于可判门", txt)
+        if len(hits) >= 3 and "主 cell" not in txt and "主cell" not in txt:
+            out.append(("GRID-MAIN",
+                        "many verdict words without declaring the 主 cell", 0, ""))
     return out
 
 
