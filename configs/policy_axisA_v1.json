@@ -1,0 +1,61 @@
+{
+  "policy_id": "axisA_v1",
+  "created": "2026-11-09T09:15:00",
+  "registry": "docs/353",
+  "objective": "robust_survival",
+  "objective_definition": "mean survival over 8 segments x 4 initial-energy scales (0.6/0.8/1.0/1.2) x 4 lives",
+  "writable_fields": {
+    "plan_full_lo": {
+      "type": "bool",
+      "default": false,
+      "engine_param": "CuriosityAgent(plan_full_lo=...)",
+      "evidence": "docs/341 first round +0.203, docs/344 replication +0.023, docs/346 +0.125, docs/351 within-block +0.039"
+    },
+    "plan_min_lo": {
+      "type": "bool",
+      "default": true,
+      "engine_param": "CuriosityAgent(plan_min_lo=...)"
+    },
+    "rest_floor": {
+      "type": "bool",
+      "default": false,
+      "engine_param": "CuriosityAgent(rest_floor=...)",
+      "evidence": "docs/341: enabling it dropped the score 0.562 -> 0.125; sign reversed versus the step-count objective"
+    }
+  },
+  "selection_status": {
+    "plan_full_lo": "not adopted (docs/351: direction stable across four runs, magnitude below within-block noise, MDD 0.126)",
+    "rest_floor": "rejected (large negative in this objective)"
+  },
+  "score_evidence": {
+    "baseline_train": 0.582,
+    "baseline_heldout": 0.574,
+    "p3_train": 0.707,
+    "p3_heldout": 0.629,
+    "source": "results/axisA_variance_20261109.json",
+    "mdd_train": 0.126
+  },
+  "archive": [
+    {
+      "version": "axisA_v1",
+      "fields": {"plan_full_lo": false, "plan_min_lo": true, "rest_floor": false},
+      "score": 0.582,
+      "split": "train",
+      "source": "results/axisA_variance_20261109.json"
+    },
+    {
+      "version": "axisA_v1_p3",
+      "fields": {"plan_full_lo": true, "plan_min_lo": true, "rest_floor": false},
+      "score": 0.707,
+      "split": "train",
+      "source": "results/axisA_variance_20261109.json"
+    }
+  ],
+  "checks": {
+    "writable_object_named": true,
+    "feedback_from_world": "results only, no self-report",
+    "updates_persisted": "this file plus archive entries",
+    "used_in_next_round": "archive best is the starting point of the next search",
+    "heldout_separate": "segments 0-3 train, 4-7 held out; same lives per cell"
+  }
+}
