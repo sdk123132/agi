@@ -1,0 +1,22 @@
+{
+  "policy_id": "axisA_v4",
+  "created": "2026-11-09T15:15:00",
+  "registry": "docs/365",
+  "supersedes": "axisA_v3",
+  "objective": "robust_survival",
+  "status_summary": "1 of 5 measured families is positive, 1 undetermined, 3 significantly negative - the switch is not a general improvement",
+  "per_family": {
+    "sparse_short6": {"plan_full_lo": true, "status": "provisional", "delta": 0.059, "ci": [0.008, 0.109], "blocks": {"D1": 0.016, "D2": 0.102}, "evidence": "results/p3_replication_20261109.json", "note": "needs a fresh-band confirmation before adoption"},
+    "sparse_short": {"plan_full_lo": null, "status": "undetermined", "delta": -0.027, "ci": [-0.078, 0.023], "evidence": "results/p3_family_table_20261109.json"},
+    "sparse_mid": {"plan_full_lo": false, "status": "adopted", "delta": -0.086, "ci": [-0.152, -0.020], "evidence": "results/p3_family_table_20261109.json"},
+    "sparse_8": {"plan_full_lo": false, "status": "adopted", "delta": -0.117, "ci": [-0.184, -0.055], "evidence": "results/p3_family_table_20261109.json"},
+    "sense_long": {"plan_full_lo": false, "status": "adopted", "delta": -0.098, "ci": [-0.152, -0.043], "evidence": "results/p3_senselong_20261109.json"}
+  },
+  "untested_families": ["sparse_mid4", "sparse_short4", "sense_short", "p_hazard", "p_body", "p_vision", "p_dynamics", "p_resource_layout", "p_scarcity"],
+  "adoption_rule": {
+    "design": "2 disjoint blocks x 32 seeds x 4 energy scales x 2 arms, paired within block",
+    "criterion": "both blocks positive AND pooled delta >= 0.05 AND one-sided bootstrap lower bound > 0 AND >=10% action divergence AND no saturated block",
+    "cost": "512 lives, about 15 s on ac922",
+    "extra": "a family with a single positive result among many tested is 'provisional' until confirmed on a freshly registered band"
+  }
+}
