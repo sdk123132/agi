@@ -1,0 +1,78 @@
+"""Design check: the four pre-data audits, as a lint over a pre-registration document.
+
+Four failure modes this project actually hit, all of them before any data existed:
+
+  MDE      a threshold that the design cannot resolve (docs/375: +5% = 1.1 lives)
+  DIR      a criterion without a direction (docs/381 A3: any gap >= 0.10 passes)
+  COND     a share/ratio quoted without its denominator condition (docs/383: 63% is
+           conditional on rest_hold being an action)
+  CONTROL  a control variable that is post-treatment (docs/383: controlling steps when
+           steps are a mediator of energy)
+
+usage:
+    python scripts/design_check.py docs/381_预注册_动作构成普查.md
+    python scripts/design_check.py docs/*.md
+exit code 0 if every document passes, 2 if any fails (so it can gate a commit).
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+FORBIDDEN_DIRECTION = [
+    (r"CI\s*不含\s*0", "direction-blind: write 'lower bound > 0' (or 'upper bound < 0') instead"),
+    (r"(?<![\w>])差\s*[≥>=]+\s*0?\.\d+", "direction-blind gap threshold: state which sign counts as support"),
+    (r"差\s*[≥>=]+\s*\d", "direction-blind gap threshold"),
+]
+COND_PATTERNS = [
+    (r"占\s*\d+(?:\.\d+)?\s*%", "percentage share: state the denominator/condition it is conditional on"),
+    (r"\d+(?:\.\d+)?\s*%\s*的步", "share of steps: state the layer and the labelled coverage"),
+]
+CONTROL_PATTERNS = [
+    (r"控制步数", "steps are post-treatment (energy -> death -> fewer steps); stratify on the prior energy scale instead"),
+    (r"controlling for steps", "steps are post-treatment; use the pre-treatment variable"),
+]
+
+
+def check(path: Path) -> list[tuple[str, str, int, str]]:
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    lines = txt.splitlines()
+    out = []
+    has_mde = re.search(r"MDE", txt) is not None
+    if not has_mde:
+        out.append(("MDE", "no MDE statement: back-solve block count with scripts/power_check.py", 0, ""))
+    for i, line in enumerate(lines, 1):
+        for pat, why in FORBIDDEN_DIRECTION:
+            if re.search(pat, line):
+                out.append(("DIR", why, i, line.strip()[:90]))
+        for pat, why in COND_PATTERNS:
+            if re.search(pat, line):
+                out.append(("COND", why, i, line.strip()[:90]))
+        for pat, why in CONTROL_PATTERNS:
+            if re.search(pat, line, re.IGNORECASE):
+                out.append(("CONTROL", why, i, line.strip()[:90]))
+    return out
+
+
+def main() -> int:
+    paths = [Path(a) for a in sys.argv[1:]]
+    if not paths:
+        print(__doc__)
+        return 2
+    total = 0
+    for p in paths:
+        for f in sorted(p.parent.glob(p.name)):
+            issues = check(f)
+            total += len(issues)
+            print(f"{'PASS' if not issues else 'FAIL'}  {f.name}  ({len(issues)} issue(s))")
+            for kind, why, ln, text in issues:
+                print(f"   [{kind}] L{ln}: {why}")
+                if text:
+                    print(f"          > {text}")
+    print(f"\n{total} issue(s) across {len(paths)} pattern(s)")
+    return 0 if total == 0 else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
