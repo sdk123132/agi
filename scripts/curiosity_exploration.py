@@ -114,8 +114,13 @@ class CuriosityAgent:
                  frontier_value_hook=None,
                  plan_hook=None,
                  entity_rem_buckets: int = 0,
-                 stride_free_lo: bool = False, reach_free_lo: bool = False):
+                 stride_free_lo: bool = False, reach_free_lo: bool = False,
+                 stuck_escape: bool = False, escape_k: int = 3):
         self.cfg = config
+        # docs/391: the switch is stored once on self; reset() only clears the
+        # per-life escape state, so a restarted life keeps the arm it was built in.
+        self.stuck_escape = stuck_escape
+        self.escape_k = int(escape_k)
         self.stride = config.max_move_distance
         self.inter = config.interaction_radius
         self.step_cost = config.passive_energy_cost + config.move_energy_cost
@@ -379,6 +384,13 @@ class CuriosityAgent:
         self.intended = 0.0
         self.blocked = False
         self.census: Counter = Counter()
+        # docs/391: per-life state of the stuck-escape switch. While the switch
+        # is off none of this is ever read and the decision path is unchanged.
+        self._fallback_run = 0        # consecutive "nothing positive" rests
+        self._escape_left = 0         # forced steps still owed by an escape
+        self._escape_dir = None       # unit vector of the committed jump
+        self._escape_cooldown = 0     # no escape within escape_k steps
+        self._dir_last = [-1.0] * 8   # last step each sector gained new cells
         self.trace: list[dict] = []          # every 50 steps: model state
         self._last_forage_id: str | None = None
         # docs/126: reach state is re-learned inside each life from the prior.
@@ -506,6 +518,8 @@ class CuriosityAgent:
                     if math.hypot(i + 0.5 - pos[0], j + 0.5 - pos[1]) <= rf:
                         self.free_cells.add((i, j))
         _added = 0
+        _add_sx = 0.0                 # docs/391: where the NEW cells came from
+        _add_sy = 0.0
         _restrict_extra = self.mark_extra_near > 0 and r > self._sense_prior_v
         for i in range(max(0, int(pos[0] - r)), min(GRID_N - 1, int(pos[0] + r)) + 1):
             for j in range(max(0, int(pos[1] - r)), min(GRID_N - 1, int(pos[1] + r)) + 1):
@@ -521,6 +535,8 @@ class CuriosityAgent:
                     self.obs_cells[key] = 1
                     self.new_cells_seen += 1
                     _added += 1
+                    _add_sx += cx - pos[0]
+                    _add_sy += cy - pos[1]
                     self.frontier.discard(key)
                     for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                         nb = (i + di, j + dj)
@@ -529,6 +545,8 @@ class CuriosityAgent:
                             self.frontier.add(nb)
                 else:
                     self.obs_cells[key] += 1
+        if self.stuck_escape and _added > 0 and (_add_sx or _add_sy):
+            self._dir_last[self._sector_of(_add_sx, _add_sy)] = float(self.t)
         if _trace_row is not None:
             _trace_row.append(_added)
             self.gate_trace.append(tuple(_trace_row))
@@ -886,6 +904,50 @@ class CuriosityAgent:
         self.intended = step
         return Action.move(nx - pos[0], ny - pos[1])
 
+    # -- docs/391 stuck escape -------------------------------------------
+    def _sector_of(self, dx: float, dy: float) -> int:
+        """Which of the 8 compass sectors a direction falls in (0 = -x)."""
+        ang = math.atan2(dy, dx)
+        return int((ang + math.pi) / (math.pi / 4.0)) % 8
+
+    def _escape_step(self, pos) -> Action | None:
+        """One full stride along the committed escape direction."""
+        ux, uy = self._escape_dir
+        tx = pos[0] + ux * self.stride
+        ty = pos[1] + uy * self.stride
+        if not (0.5 <= tx <= float(self.cfg.width) - 0.5
+                and 0.5 <= ty <= float(self.cfg.height) - 0.5):
+            return None
+        return self._move_toward(pos, tx, ty)
+
+    def _try_escape(self, pos, energy) -> Action | None:
+        """Start a jump toward the sector that has gone longest without news.
+
+        docs/391 section 3: triggers only after escape_k consecutive fallback
+        rests, needs 3 steps of fuel, commits to escape_k full strides, then
+        rests on a cooldown. Sectors that would step outside the box are
+        skipped in staleness order.
+        """
+        if self._escape_cooldown > 0 or self._escape_left > 0:
+            return None
+        if energy < 3.0 * self.step_cost:
+            return None
+        for s in sorted(range(8), key=lambda k: (self._dir_last[k], k)):
+            ang = -math.pi + (s + 0.5) * (math.pi / 4.0)
+            ux, uy = math.cos(ang), math.sin(ang)
+            tx = pos[0] + ux * self.stride
+            ty = pos[1] + uy * self.stride
+            if not (0.5 <= tx <= float(self.cfg.width) - 0.5
+                    and 0.5 <= ty <= float(self.cfg.height) - 0.5):
+                continue
+            self._escape_dir = (ux, uy)
+            self._escape_left = self.escape_k - 1
+            self._escape_cooldown = self.escape_k
+            self.census["escape"] += 1
+            self._last_forage_id = None
+            return self._move_toward(pos, tx, ty)
+        return None
+
     def _measure_stride(self, pos, moved: float) -> None:
         """docs/130: turn one move into a measurement of the body's stride.
 
@@ -1095,6 +1157,11 @@ class CuriosityAgent:
         in this wrapper rather than in the ~8 return points of the decision
         body, which is what keeps the default branch byte-identical to v0.11.
         """
+        if self.stuck_escape and self.last_focus is not None \
+                and self.last_focus.get("branch") != "rest":
+            # docs/391: only a CONSECUTIVE run of fallback rests counts; any
+            # other branch (including escape) ends the run.
+            self._fallback_run = 0
         before = dict(self.census)
         action = self._act(obs)
         self._record_focus(before)
@@ -1110,6 +1177,8 @@ class CuriosityAgent:
             # whose cost changes from generation to generation.
             self.step_cost = self.passive_est + self.move_est
         self.prev_energy = energy
+        if self.stuck_escape and self._escape_cooldown > 0:
+            self._escape_cooldown -= 1
         # docs/130: only probe the stride while there is fuel to spare; a probe
         # costs the same as the move it replaces, so the guard is about not
         # experimenting at the edge of starvation.
@@ -1153,6 +1222,19 @@ class CuriosityAgent:
             self._last_forage_d = best[0]
             self.census["forage"] += 1
             return Action.forage()
+
+        # 2a) docs/391: a committed escape outranks every priced option but
+        # foraging (above) and fleeing (below in priority only because flee is
+        # checked first). The jump spends K full strides in one fixed direction
+        # so it can leave the pocket the priced options keep refusing.
+        if self._escape_left > 0:
+            step = self._escape_step(pos)
+            if step is not None:
+                self.census["escape"] += 1
+                self._escape_left -= 1
+                self._last_forage_id = None
+                return step
+            self._escape_left = 0
 
         # 2b) docs/126 self-calibration probe (default off). The agent tries a
         # forage at a distance it is NOT yet sure about. A failed probe costs
@@ -1363,6 +1445,13 @@ class CuriosityAgent:
             return self._move_toward(pos, tx, ty)
 
         # 5) nothing positive anywhere: rest preserves steps
+        if self.stuck_escape:
+            self._fallback_run += 1
+            if self._fallback_run >= self.escape_k:
+                jump = self._try_escape(pos, energy)
+                if jump is not None:
+                    self._fallback_run = 0
+                    return jump
         self.intended = 0.0
         self._last_forage_id = None
         self.census["rest"] += 1
@@ -1372,7 +1461,7 @@ class CuriosityAgent:
     # fixed (docs/109 §2.2) because a step changes exactly one census key.
     FOCUS_BRANCHES = ("target_chain", "target_frontier", "flee", "forage",
                       "rest_hold", "rest_floor", "move_full", "gamble_entity",
-                      "rest", "self_pred_follow")
+                      "escape", "rest", "self_pred_follow")
 
     def _record_focus(self, before: dict) -> None:
         """Log what this step focused on (docs/109 §2.2)."""
