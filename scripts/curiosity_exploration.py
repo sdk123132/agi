@@ -115,12 +115,20 @@ class CuriosityAgent:
                  plan_hook=None,
                  entity_rem_buckets: int = 0,
                  stride_free_lo: bool = False, reach_free_lo: bool = False,
-                 stuck_escape: bool = False, escape_k: int = 3):
+                 stuck_escape: bool = False, escape_k: int = 3,
+                 deep_sweep: bool = False, deep_sweep_mode: str = "priced"):
         self.cfg = config
         # docs/391: the switch is stored once on self; reset() only clears the
         # per-life escape state, so a restarted life keeps the arm it was built in.
         self.stuck_escape = stuck_escape
         self.escape_k = int(escape_k)
+        # docs/394: value a sweep at the AFFORDABLE HORIZON instead of at the
+        # first frontier cell. Off -> the decision body is unchanged.
+        self.deep_sweep = deep_sweep
+        # docs/396: "priced" = aim at the best affordable heading; "random" =
+        # the placebo, same trigger and same one-step move with an arbitrary
+        # (deterministic) heading.
+        self.deep_sweep_mode = deep_sweep_mode
         self.stride = config.max_move_distance
         self.inter = config.interaction_radius
         self.step_cost = config.passive_energy_cost + config.move_energy_cost
@@ -948,6 +956,78 @@ class CuriosityAgent:
             return self._move_toward(pos, tx, ty)
         return None
 
+    def _deep_sweep(self, pos, energy) -> Action | None:
+        """docs/394: price a sweep at the affordable horizon, not at the rim.
+
+        Every frontier cell sits next to observed space, so the disc around it
+        is almost fully observed and its value comes out <= 0 (measured: 82.3
+        percent of fallback rests, docs/393). The unobserved world lies BEYOND
+        that rim, so this compares the 8 headings at the farthest affordable
+        distance and walks only when the trip itself pays.
+        """
+        if not self.frontier:
+            return None
+        if self.deep_sweep_mode == "random":
+            return self._random_step(pos, energy)
+        h = int((energy - 0.5) / self.step_cost)
+        if h < 2:
+            return None
+        h = min(h, 12)
+        r = self.sensor_r
+        rho = self.rho_hat()
+        w, ht = float(self.cfg.width), float(self.cfg.height)
+        best_v, best_t = 0.0, None
+        for s in range(8):
+            ang = -math.pi + (s + 0.5) * (math.pi / 4.0)
+            ux, uy = math.cos(ang), math.sin(ang)
+            d = float(h)
+            while d >= 2.0:
+                tx, ty = pos[0] + ux * d, pos[1] + uy * d
+                if 0.5 <= tx <= w - 0.5 and 0.5 <= ty <= ht - 0.5:
+                    break
+                d -= 1.0
+            if d < 2.0:
+                continue
+            tx, ty = pos[0] + ux * d, pos[1] + uy * d
+            new_cells = 0
+            for ii in range(max(0, int(tx - r)), min(GRID_N - 1, int(tx + r)) + 1):
+                for jj in range(max(0, int(ty - r)), min(GRID_N - 1, int(ty + r)) + 1):
+                    if (ii, jj) not in self.obs_cells \
+                            and math.hypot(ii + 0.5 - tx, jj + 0.5 - ty) <= r:
+                        new_cells += 1
+            if new_cells == 0:
+                continue
+            steps = math.ceil(d / self.stride_plan)
+            v = new_cells * rho * self.meal - steps * self.step_cost
+            if v > best_v:
+                best_v, best_t = v, (tx, ty)
+        if best_t is None:
+            return None
+        if self.deep_sweep_mode == "matched_random":
+            # docs/398: fire exactly where the PRICED rule would fire, but walk
+            # in a heading that carries no geometry. Same trigger, same dose.
+            return self._random_step(pos, energy)
+        return self._move_toward(pos, best_t[0], best_t[1])
+
+    def _random_step(self, pos, energy) -> Action | None:
+        """Placebo for docs/396: same one-step move, heading with no geometry.
+
+        Deterministic from (step, position) so a life is reproducible, and
+        deliberately unrelated to where the map is unobserved.
+        """
+        if energy < 3.0 * self.step_cost:
+            return None
+        h = int((self.t * 2654435761 + int(pos[0] * 100) * 40503
+                 + int(pos[1] * 100) * 12289) % 360)
+        w, ht = float(self.cfg.width), float(self.cfg.height)
+        for k in (0, 180):
+            ang = math.radians((h + k) % 360)
+            tx = pos[0] + math.cos(ang) * self.stride
+            ty = pos[1] + math.sin(ang) * self.stride
+            if 0.5 <= tx <= w - 0.5 and 0.5 <= ty <= ht - 0.5:
+                return self._move_toward(pos, tx, ty)
+        return None
+
     def _measure_stride(self, pos, moved: float) -> None:
         """docs/130: turn one move into a measurement of the body's stride.
 
@@ -1445,6 +1525,12 @@ class CuriosityAgent:
             return self._move_toward(pos, tx, ty)
 
         # 5) nothing positive anywhere: rest preserves steps
+        if self.deep_sweep:
+            sweep = self._deep_sweep(pos, energy)
+            if sweep is not None:
+                self.census["deep_sweep"] += 1
+                self._last_forage_id = None
+                return sweep
         if self.stuck_escape:
             self._fallback_run += 1
             if self._fallback_run >= self.escape_k:
@@ -1461,7 +1547,7 @@ class CuriosityAgent:
     # fixed (docs/109 §2.2) because a step changes exactly one census key.
     FOCUS_BRANCHES = ("target_chain", "target_frontier", "flee", "forage",
                       "rest_hold", "rest_floor", "move_full", "gamble_entity",
-                      "escape", "rest", "self_pred_follow")
+                      "escape", "deep_sweep", "rest", "self_pred_follow")
 
     def _record_focus(self, before: dict) -> None:
         """Log what this step focused on (docs/109 §2.2)."""

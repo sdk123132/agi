@@ -32,6 +32,7 @@ from viability_agi.environment import ViabilityEnv
 from viability_agi.perturbations import transfer_world
 
 FAMILY = "sparse_short6"
+MODE = os.environ.get("ES_MODE", "escape")   # escape (docs/391) | sweep (docs/394)
 BLOCK_BASES = [949_220, 949_300, 949_400, 949_500, 949_600,
                949_700, 949_800, 949_900, 950_000]
 N = 32
@@ -49,7 +50,9 @@ def life(args):
     cfg = dataclasses.replace(cfg, initial_energy=cfg.initial_energy * scale)
     agent = CuriosityAgent(cfg, theta=dict(THETA), sense_prior=4.0, mark_mode="lo",
                            plan=True, plan_min_lo=True,
-                           stuck_escape=(arm == "T"), escape_k=3)
+                           stuck_escape=(arm == "T" and MODE == "escape"), escape_k=3,
+                           deep_sweep=(MODE == "sweep" and arm in ("T", "P", "M")),
+                           deep_sweep_mode={"P": "random", "M": "matched_random"}.get(arm, "priced"))
     agent.reset()
     env = ViabilityEnv(cfg)
     obs = env.reset()
@@ -69,7 +72,8 @@ def life(args):
     row = {"block": tag, "seed": seed, "scale": scale, "arm": arm,
            "steps": steps, "alive": int(steps >= HORIZON),
            "rest": c.get("rest", 0), "rest_hold": c.get("rest_hold", 0),
-           "rest_floor": c.get("rest_floor", 0), "escape": c.get("escape", 0)}
+           "rest_floor": c.get("rest_floor", 0), "escape": c.get("escape", 0),
+           "deep_sweep": c.get("deep_sweep", 0)}
     if rec:
         row["acts"] = acts
     return row
@@ -117,16 +121,16 @@ def main() -> int:
         print("REFUSING to overwrite", out_path)
         return 2
     t0 = time.time()
-    ts = tasks(n_blocks, ("C", "T"), rec)
+    ts = tasks(n_blocks, tuple(os.environ.get("ES_ARMS", "CT")), rec)
     print("lives", len(ts), "blocks", n_blocks, "record", rec, flush=True)
     rows = run(ts, workers)
     out = {"registry": "docs/391", "family": FAMILY, "blocks": n_blocks,
            "lives": len(rows), "seconds": round(time.time() - t0, 1), "rows": rows}
     json.dump(out, open(out_path, "w", encoding="utf-8"))
     print("lives", len(rows), "seconds", out["seconds"])
-    esc = sum(r["escape"] for r in rows if r["arm"] == "T")
-    n_hit = sum(1 for r in rows if r["arm"] == "T" and r["escape"] > 0)
-    n_t = sum(1 for r in rows if r["arm"] == "T")
+    esc = sum(r["escape"] + r["deep_sweep"] for r in rows if r["arm"] != "C")
+    n_hit = sum(1 for r in rows if r["arm"] != "C" and (r["escape"] + r["deep_sweep"]) > 0)
+    n_t = sum(1 for r in rows if r["arm"] != "C")
     print("G1 device: escape steps %d | lives with >=1 escape %d/%d = %.3f"
           % (esc, n_hit, n_t, n_hit / n_t if n_t else 0.0))
     return 0
