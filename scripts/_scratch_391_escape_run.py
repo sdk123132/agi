@@ -31,7 +31,7 @@ from scripts.l2real_neural_transfer import HORIZON, THETA
 from viability_agi.environment import ViabilityEnv
 from viability_agi.perturbations import transfer_world
 
-FAMILY = "sparse_short6"
+FAMILY = os.environ.get("ES_FAMILY", "sparse_short6")
 MODE = os.environ.get("ES_MODE", "escape")   # escape (docs/391) | sweep (docs/394)
 BLOCK_BASES = ([int(x) for x in os.environ["ES_BASES"].split(",")]
                if os.environ.get("ES_BASES") else

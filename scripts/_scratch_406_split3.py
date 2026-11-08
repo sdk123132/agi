@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import statistics as st
 import sys
 from pathlib import Path
@@ -91,8 +92,10 @@ def main() -> int:
         g1[arm] = {"steps": steps, "lives": len(g), "hit": hit,
                    "share_hit": hit / len(g)}
     ratio = g1["T"]["steps"] / max(1, g1["M"]["steps"])
+    share_min = float(os.environ.get("G1_SHARE", "0.25"))
     g1["pass"] = (g1["T"]["steps"] >= 200 and g1["M"]["steps"] >= 200
-                  and g1["T"]["share_hit"] >= 0.25 and g1["M"]["share_hit"] >= 0.25
+                  and g1["T"]["share_hit"] >= share_min
+                  and g1["M"]["share_hit"] >= share_min
                   and 0.67 <= ratio <= 1.5)
     g1["ratio"] = ratio
 
