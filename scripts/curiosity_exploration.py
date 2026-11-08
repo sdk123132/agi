@@ -1011,6 +1011,12 @@ class CuriosityAgent:
             # docs/398: fire exactly where the PRICED rule would fire, but walk
             # in a heading that carries no geometry. Same trigger, same dose.
             return self._random_step(pos, energy)
+        if self.deep_sweep_mode == "observed":
+            # docs/419: same trigger and dose, but walk BACK toward the nearest
+            # already-observed cell. If this earns what the random heading earns,
+            # the gain is "any move at the branch point"; if it earns nothing,
+            # the gain requires moving OUT of known space.
+            return self._observed_step(pos, energy)
         return self._move_toward(pos, best_t[0], best_t[1])
 
     def _random_step(self, pos, energy) -> Action | None:
@@ -1031,6 +1037,22 @@ class CuriosityAgent:
             if 0.5 <= tx <= w - 0.5 and 0.5 <= ty <= ht - 0.5:
                 return self._move_toward(pos, tx, ty)
         return None
+
+    def _observed_step(self, pos, energy) -> Action | None:
+        """docs/419: one stride toward the nearest cell the agent has seen."""
+        if energy < 3.0 * self.step_cost or not self.obs_cells:
+            return None
+        best = None
+        for (i, j) in self.obs_cells:
+            cx, cy = i + 0.5, j + 0.5
+            d = math.hypot(cx - pos[0], cy - pos[1])
+            if d < 0.6:
+                continue
+            if best is None or d < best[0]:
+                best = (d, cx, cy)
+        if best is None:
+            return None
+        return self._move_toward(pos, best[1], best[2])
 
     def _measure_stride(self, pos, moved: float) -> None:
         """docs/130: turn one move into a measurement of the body's stride.

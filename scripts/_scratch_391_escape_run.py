@@ -53,8 +53,9 @@ def life(args):
     agent = CuriosityAgent(cfg, theta=dict(THETA), sense_prior=4.0, mark_mode="lo",
                            plan=True, plan_min_lo=True,
                            stuck_escape=(arm == "T" and MODE == "escape"), escape_k=3,
-                           deep_sweep=(MODE == "sweep" and arm in ("T", "P", "M")),
-                           deep_sweep_mode={"P": "random", "M": "matched_random"}.get(arm, "priced"),
+                           deep_sweep=(MODE == "sweep" and arm in ("T", "P", "M", "S")),
+                           deep_sweep_mode={"P": "random", "M": "matched_random",
+                                            "S": "observed"}.get(arm, "priced"),
                            deep_sweep_h=int(os.environ.get("ES_H", "12")))
     agent.reset()
     env = ViabilityEnv(cfg)
