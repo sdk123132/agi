@@ -292,24 +292,46 @@ def digest(path: Path) -> str:
 
 NEW = "<new: not read>"
 CACHE = PROJECT_ROOT / "logs" / "digest_cache.json"
+CACHE_VERSION = 2
 
 
-def _load_cache() -> dict:
+def _manifest_sha() -> str:
     try:
-        return json.loads(CACHE.read_text(encoding="utf-8")).get("entries", {})
+        return hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
+    except Exception:
+        return ""
+
+
+def _load_cache(bind: str) -> dict:
+    """Trust the cache only when it was built from THIS manifest (docs/405).
+
+    AL121/F179: a bare (size, mtime) cache quietly becomes the trust root -
+    edit it and any file reads as unchanged. Binding it to the manifest hash
+    forces a rebuild whenever the registered set changes, and the run prints
+    cached/computed counts so a report can say which kind of run it was.
+    """
+    try:
+        blob = json.loads(CACHE.read_text(encoding="utf-8"))
     except Exception:
         return {}
+    if blob.get("version") != CACHE_VERSION or blob.get("manifest_sha") != bind:
+        return {}
+    return blob.get("entries", {})
 
 
-def _save_cache(entries: dict) -> None:
+def _save_cache(entries: dict, bind: str) -> None:
     try:
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps({"version": 1, "entries": entries}), encoding="utf-8")
+        CACHE.write_text(
+            json.dumps({"version": CACHE_VERSION, "manifest_sha": bind,
+                        "entries": entries}),
+            encoding="utf-8",
+        )
     except Exception:
         pass
 
 
-def collect(known: set[str] | None = None):
+def collect(known: set[str] | None = None, use_cache: bool = True):
     """Hash recorded files; list unrecorded ones by name without reading them.
 
     docs/404: two cost fixes, both semantics-preserving (same sha256, same
@@ -321,7 +343,9 @@ def collect(known: set[str] | None = None):
     """
     entries: dict[str, str] = {}
     skipped: list[tuple[str, int]] = []
-    cache = _load_cache()
+    stats = {"cached": 0, "computed": 0}
+    bind = _manifest_sha()
+    cache = _load_cache(bind) if use_cache else {}
     fresh: dict[str, list] = {}
 
     def handle(rel: str, path: Path) -> None:
@@ -335,10 +359,12 @@ def collect(known: set[str] | None = None):
         if isinstance(hit, list) and hit[:2] == stamp:
             entries[rel] = hit[2]
             fresh[rel] = hit
+            stats["cached"] += 1
             return
         value = digest(path)
         entries[rel] = value
         fresh[rel] = stamp + [value]
+        stats["computed"] += 1
 
     for relative in FROZEN:
         path = PROJECT_ROOT / relative
@@ -348,8 +374,8 @@ def collect(known: set[str] | None = None):
         for path in sorted((PROJECT_ROOT / directory).rglob("*")):
             if path.is_file():
                 handle(path.relative_to(PROJECT_ROOT).as_posix(), path)
-    _save_cache(fresh)
-    return entries, skipped
+    _save_cache(fresh, bind) if use_cache else None
+    return entries, skipped, stats
 
 
 def main() -> int:
@@ -360,6 +386,10 @@ def main() -> int:
         help="also hash files the manifest has never recorded (slow: GBs under results/)",
     )
     parser.add_argument(
+        "--no-cache", action="store_true",
+        help="ignore the digest cache and recompute everything (use before publishing)",
+    )
+    parser.add_argument(
         "--allow", nargs="*", default=[], help="paths whose drift is expected"
     )
     args = parser.parse_args()
@@ -367,10 +397,19 @@ def main() -> int:
     recorded_pre: dict[str, str] = {}
     if MANIFEST.exists() and not args.write and not args.hash_new:
         recorded_pre = json.loads(MANIFEST.read_text(encoding="utf-8"))["frozen"]
-    current, skipped = collect(set(recorded_pre) if recorded_pre else None)
+    current, skipped, stats = collect(set(recorded_pre) if recorded_pre else None,
+                                      use_cache=not args.no_cache)
     if skipped:
         total = sum(size for _, size in skipped)
         print(f"skipped {len(skipped)} unregistered file(s), {total / 1e9:.2f} GB not read")
+    print(f"digests: {stats['cached']} cached, {stats['computed']} computed"
+          f"{' (--no-cache)' if args.no_cache else ''}")
+    if not args.no_cache and CACHE.exists():
+        # docs/405 / F179: make "how much was actually verified" a visible number,
+        # and give the cache file an identity the report can quote.
+        blob = CACHE.read_bytes()
+        print(f"cache {CACHE.name}: sha256 {hashlib.sha256(blob).hexdigest()[:16]}"
+              f" ({len(blob) / 1e6:.2f} MB, {stats['cached']} entries reused)")
     if args.write:
         MANIFEST.write_text(
             json.dumps(
