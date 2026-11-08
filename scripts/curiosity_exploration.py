@@ -117,7 +117,8 @@ class CuriosityAgent:
                  stride_free_lo: bool = False, reach_free_lo: bool = False,
                  stuck_escape: bool = False, escape_k: int = 3,
                  deep_sweep: bool = False, deep_sweep_mode: str = "priced",
-                 deep_sweep_h: int = 12, miss_cooldown: int = 0):
+                 deep_sweep_h: int = 12, miss_cooldown: int = 0,
+                 oracle_depart: bool = False):
         self.cfg = config
         # docs/391: the switch is stored once on self; reset() only clears the
         # per-life escape state, so a restarted life keeps the arm it was built in.
@@ -138,6 +139,11 @@ class CuriosityAgent:
         # full 100). With miss_cooldown > 0 the same event becomes a timed
         # cooldown instead. Default 0 reproduces the old behaviour exactly.
         self.miss_cooldown = int(miss_cooldown)
+        # docs/456: oracle departure. When the tank cannot hold a meal and a KNOWN
+        # resource still has charge, walk to it regardless of pricing - the upper
+        # bound that docs/452 failed to measure with room_walk. Default off =>
+        # behaviour is bit-identical to the current policy.
+        self.oracle_depart = oracle_depart
         self.stride = config.max_move_distance
         self.inter = config.interaction_radius
         self.step_cost = config.passive_energy_cost + config.move_energy_cost
@@ -1334,6 +1340,26 @@ class CuriosityAgent:
             self.census["forage"] += 1
             return Action.forage()
 
+        # docs/456: oracle departure (opt-in). Placed after flee and after the
+        # "standing on food" forage, before every priced branch.
+        if self.oracle_depart:
+            cap = self.cfg.max_energy - energy
+            if cap < self.meal:
+                best = None
+                for eid, m in self.ents.items():
+                    if m["rem"] <= 0:
+                        continue
+                    d = math.hypot(m["x"] - pos[0], m["y"] - pos[1])
+                    if d <= self.inter:
+                        continue
+                    if best is None or d < best[0]:
+                        best = (d, eid)
+                if best is not None:
+                    m = self.ents[best[1]]
+                    self.census["oracle_depart"] += 1
+                    self._last_forage_id = best[1]
+                    return self._move_toward(pos, m["x"], m["y"])
+
         # 2a) docs/391: a committed escape outranks every priced option but
         # foraging (above) and fleeing (below in priority only because flee is
         # checked first). The jump spends K full strides in one fixed direction
@@ -1578,7 +1604,7 @@ class CuriosityAgent:
     # fixed (docs/109 §2.2) because a step changes exactly one census key.
     FOCUS_BRANCHES = ("target_chain", "target_frontier", "flee", "forage",
                       "rest_hold", "rest_floor", "move_full", "gamble_entity",
-                      "escape", "deep_sweep", "rest", "self_pred_follow")
+                      "escape", "deep_sweep", "oracle_depart", "rest", "self_pred_follow")
 
     def _record_focus(self, before: dict) -> None:
         """Log what this step focused on (docs/109 §2.2)."""
