@@ -94,6 +94,8 @@ class CuriosityAgent:
                  cost_prior: tuple | None = None,
                  rho_prior_counts: float | None = None,
                  rho_bonus: float = 0.0,
+                 frontier_gate: str = "off",
+                 gate_theta: float = 0.0,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -410,6 +412,11 @@ class CuriosityAgent:
         # rho_hat() stays the belief; rho_value() adds the bonus for planning only.
         # Default 0.0 keeps every existing branch byte-identical.
         self.rho_bonus = float(rho_bonus)
+        # docs/573: a frozen small rule language for the frontier decision.
+        # off = legacy; value/belief/cells compare that quantity to gate_theta and
+        # skip the candidate when it falls below.
+        self.frontier_gate = str(frontier_gate)
+        self.gate_theta = float(gate_theta)
         # v0.10 budget-aware planning is the default: it scores every option in
         # STEPS OF REMAINING LIFE (chain travel+forage+rest tail vs sweep
         # travel+promised tail), which took the 7-world total from 2.337 to
@@ -1532,6 +1539,12 @@ class CuriosityAgent:
                     if (ii, jj) not in self.obs_cells
                     and math.hypot(ii + 0.5 - cx, jj + 0.5 - cy) <= r
                 )
+                if self.frontier_gate != "off":
+                    _g = {"value": self.rho_value(),
+                          "belief": self.rho_hat(),
+                          "cells": float(new_cells)}[self.frontier_gate]
+                    if _g < self.gate_theta:
+                        continue
                 if self.frontier_value_w is not None:
                     _w = self.frontier_value_w
                     _rems = sorted(m["rem"] for eid, m in self.ents.items()
