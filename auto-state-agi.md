@@ -1,14 +1,19 @@
 # auto-state-agi.md — 自动化状态
 
-last_run: 2026-11-17 20:20
-docs_cursor: 605
-band_cursor: 604 用 1212000–1213199（sparse_mid）与 1213200–1214399（sense）；下一可用从 1214400 起，用前读账本 + grep
+last_run: 2026-11-17 21:20
+docs_cursor: 607
+band_cursor: 606 用 1214400–1216799（sense_long 24 块）；下一可用从 1216800 起，用前读账本 + grep
 running: 无
-next: 606 nearest 在 sense_long 的 24 块判决（存活 +0.031 待判；装置 0.565）
+next: 608 规则选择表（L2 的累积形态）——第 20 步指纹 → 规则，5 族训练、留一族测试 + 洗牌控制
 blocking: 无
-last_blocks: 12（604/605，每族 12 块）
-last_mde: 0.039（604 参考；主判为率/活性）
-last_verdict_word: M1 成立（605：nearest 机制 +3.46；sense 里 nearest 活，动作差 0.565）
+last_blocks: 24（606/607，sense_long）
+last_mde: 0.0516（606，24 块，观测 SD 0.122）
+last_verdict_word: M2（607：sense nearest +0.026 不可判，登记无可用规则）
+
+## 本轮（606–607）要点
+
+- **606**：sense_long 的 nearest 24 块判决，384 命。
+- **607**：**M2**。nearest−value +0.026 [−0.026,0.078]，t 1.04，MDE 0.052，8/6/10；装置 0.58。sense 登记“无可用选择规则”，族账定稿 **5 采纳 + 1 无规则**。
 
 ## 本轮（604–605）要点
 
@@ -239,7 +244,9 @@ last_verdict_word: M1 成立（605：nearest 机制 +3.46；sense 里 nearest �
 
 ## history（近 10 轮，一行一行）
 
-- 2026-11-17 20:00 docs/604　预注册：nearest 机制 + sense 活性　384 命　提交（本轮 1/2）
+- 2026-11-17 21:00 docs/606　预注册：sense 的 nearest 24 块判决　384 命　提交（本轮 1/2）
+- 2026-11-17 21:20 docs/607　M2：sense 无可用规则（+0.026 不可判），族账定稿　提交（本轮 2/2）
+- 2026-11-17 20:00 docs/604　预注册：nearest 机制 + sense 活性　384 命　提交 5f802d5
 - 2026-11-17 20:20 docs/605　机制 +3.46；sense 里 nearest 活（0.565），存活 +0.031 待判　提交（本轮 2/2）
 - 2026-11-17 19:00 docs/602　预注册：nearest 复现（sparse_mid 24 块）　384 命　提交 fc10111
 - 2026-11-17 19:20 docs/603　nearest +0.1406 复现；v10 第五族采纳　提交（本轮 2/2）
