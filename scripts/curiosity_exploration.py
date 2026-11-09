@@ -89,6 +89,7 @@ class CuriosityAgent:
                  frontier_horizon_mult: float = 1.0,
                  frontier_value_w: tuple | None = None,
                  commit_steps: int = 0,
+                 tie_mode: str = "off",
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -269,6 +270,9 @@ class CuriosityAgent:
         self.commit_steps = int(commit_steps)
         self._commit_target = None
         self._commit_left = 0
+        # docs/553: tie-break only inside the near-equal band. "off" keeps the old
+        # comparison reachable and byte-identical.
+        self.tie_mode = str(tie_mode)
         self._meal_gain_ema: float | None = None
         self._sweep_hit_ema = 0.8          # prior; docs/527 measured 0.78-0.84 at r6
         self._sweep_pending = False
@@ -1557,6 +1561,33 @@ class CuriosityAgent:
                 e_end = energy - st * self.step_cost + front_eff
                 life_front = st + max(0.0, e_end) / passive
             prefer_chain = min(life_chain, cap) >= min(life_front, cap)
+            if self.tie_mode != "off" and front_target is not None and chain_first is not None:
+                _lc, _lf = min(life_chain, cap), min(life_front, cap)
+                if abs(_lc - _lf) <= 0.10 * max(_lc, _lf, 1.0):
+                    _stf = math.ceil(math.hypot(front_target[0] - pos[0],
+                                                front_target[1] - pos[1]) / self.stride_plan)
+                    _stc = math.ceil(math.hypot(chain_first[0] - pos[0],
+                                                chain_first[1] - pos[1]) / self.stride_plan)
+                    _ef = energy - _stf * self.step_cost
+                    _ec = energy - _stc * self.step_cost
+                    if self.tie_mode == "coverage":
+                        _nf = sum(1 for _eid, _m in self.ents.items()
+                                  if _eid not in self.depleted and _m["rem"] > 0
+                                  and math.hypot(_m["x"] - front_target[0],
+                                                 _m["y"] - front_target[1])
+                                  * self.step_cost <= max(0.0, _ef))
+                        _nc = sum(1 for _eid, _m in self.ents.items()
+                                  if _eid not in self.depleted and _m["rem"] > 0
+                                  and math.hypot(_m["x"] - chain_first[0],
+                                                 _m["y"] - chain_first[1])
+                                  * self.step_cost <= max(0.0, _ec))
+                        if _nf != _nc:
+                            prefer_chain = _nf < _nc
+                            self.census["tiebreak_fired"] += 1
+                    else:
+                        prefer_chain = (hash((self.t, round(pos[0], 3),
+                                              round(pos[1], 3))) & 1) == 0
+                        self.census["tiebreak_fired"] += 1
             if self.plan_hook is not None and front_target is not None:
                 _out = self.plan_hook(chain_value, front_value, self)
                 # docs/359: hook may return None to mean "no opinion" - the hand-written
