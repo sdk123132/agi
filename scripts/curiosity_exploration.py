@@ -87,6 +87,7 @@ class CuriosityAgent:
                  marginal_pricing: bool = False, rest_floor: bool = False,
                  frontier_value_v2: bool = False,
                  frontier_horizon_mult: float = 1.0,
+                 frontier_value_w: tuple | None = None,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -258,6 +259,10 @@ class CuriosityAgent:
         # own (no peeking). Default False keeps the old branch byte-identical.
         self.frontier_value_v2 = bool(frontier_value_v2)
         self.frontier_horizon_mult = float(frontier_horizon_mult)
+        # docs/535: a value FITTED on the agent's own measurements (docs/534: out-of-block R2
+        # 0.02-0.49 versus -0.44..-0.97 for the hand-written formula). The weights are fixed
+        # at deployment; None keeps the old branch byte-identical.
+        self.frontier_value_w = tuple(frontier_value_w) if frontier_value_w is not None else None
         self._meal_gain_ema: float | None = None
         self._sweep_hit_ema = 0.8          # prior; docs/527 measured 0.78-0.84 at r6
         self._sweep_pending = False
@@ -1482,7 +1487,15 @@ class CuriosityAgent:
                     if (ii, jj) not in self.obs_cells
                     and math.hypot(ii + 0.5 - cx, jj + 0.5 - cy) <= r
                 )
-                if self.frontier_value_v2:
+                if self.frontier_value_w is not None:
+                    _w = self.frontier_value_w
+                    _rems = sorted(m["rem"] for eid, m in self.ents.items()
+                                   if eid not in self.depleted and m["rem"] > 0)
+                    _med = _rems[len(_rems) // 2] if _rems else 0.0
+                    _f = (new_cells, 1.0 / max(1, steps), self.rho_hat(), float(len(_rems)),
+                          _med, energy / self.cfg.max_energy, 1.0)
+                    value = sum(wi * fi for wi, fi in zip(_w, _f))
+                elif self.frontier_value_v2:
                     _found = min(1.0, new_cells * self.rho_hat())
                     _gain = (self._meal_gain_ema if self._meal_gain_ema is not None
                              else self.meal * 0.5)
@@ -1494,7 +1507,10 @@ class CuriosityAgent:
                 # docs/532: the value is a ticket of a measured maturity (~30 steps, docs/531).
                 # `frontier_horizon_mult` stretches that ticket to a longer horizon without
                 # touching the cost term; 1.0 keeps every existing result bit-identical.
-                value = _gross * self.frontier_horizon_mult - steps * self.step_cost
+                # docs/535: the fitted-weight branch already returns energy units, so it must
+                # not be scaled or charged again.
+                if self.frontier_value_w is None:
+                    value = _gross * self.frontier_horizon_mult - steps * self.step_cost
                 if value > front_value and steps * self.step_cost < energy - 0.5:
                     front_value, front_target = value, (cx, cy)
 
