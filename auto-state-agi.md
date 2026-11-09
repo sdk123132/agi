@@ -1,23 +1,29 @@
 # auto-state-agi.md — 自动化状态
 
-last_run: 2026-11-18 00:35
-docs_cursor: 615
-band_cursor: 614 用 1230800–1231999（训练）与 1233200–1234399（验证）；下一可用从 1234400 起，用前读账本 + grep
+last_run: 2026-11-18 01:20
+docs_cursor: 616
+band_cursor: 轴 A 剩 1234400–1235599（一段，仅够 12 块）；RSI 段 1235600–1247599 未用（下一对 1235600 / 1238000）
 running: 无
-round_line: rsi（上一轮为 RSI；按 v5 轮换，下一轮做 axisA）
-next_axisA: 611 收口汇总（P3）——五族效应/机制/边界/与 P3 次可加/v10 与回退
-next_rsi: 610 self-loop v1（洗牌控制 + 自动落库 + 10 轮曲线）
-band_axisA: 1223600–1235599（**已被占用**：RSI 610/611/613/615 各用一对，1223600–1234399 已消耗，先于契约；轴A 仅剩 1234400–1235599 一段，用尽后从 1247600 起）
-band_rsi: 1235600–1247599
+round_line: axisA（本轮为轴 A；下一轮做 rsi）
+next_axisA: 617 sense_long 测 farthest:0.10 与 safe（冻结语法，24 块；需新带段，从 1247600 起，先向人申请）
+next_rsi: 617+ sparse_mid 的 S1>S2 24 块复判（RSI 段 1235600 起；不与轴 A 共用带）
+band_axisA: 1223600–1235599（1223600–1234399 已被 RSI 610/611/613/615 消耗；剩 1234400–1235599 一段）
+band_rsi: 1235600–1247599（未用）
 running_axisA: 无
 running_rsi: 无
-last_axisA: docs/607（提交 41d0795）
-last_rsi: docs/609（提交 65b4690）
-next: 616 `sparse_mid` 的 S1>S2 新证据 24 块新带复判（train 1234400 / val 1236800）；若不成立，选择准则转入“不可判”，预算转记忆
-blocking: 无
-last_blocks: 12
-last_mde: 0.0705–0.0965（615 D 族：0.0885 / 0.0705 / 0.0885 / 0.0965）
-last_verdict_word: 显著优于（615：sparse_mid 的 S1−S2 +0.1042 [0.0156,0.1927]；其余 3 个 D 族不可判，P1 等价不成立）
+last_axisA: docs/616（本轮）
+last_rsi: docs/615（提交 cca25d0）
+blocking: 无（轴 A 做 24 块需新带段；现剩一段只够 12 块）
+last_blocks: 24
+last_mde: 0.0516–0.1126（616 七个 24 块条目）
+last_verdict_word: 显著优于（616：五族 24 块全过门；sense_long 低于可判门；P3 交互 12 块显著劣于）
+
+## 本轮（616，轴 A）要点
+
+- 收口一页（docs/616）：五族效应 + 机制 + 边界 + P3 次可加 + v10 与回退。
+- 数字全部从逐命行重算：`results/axisA_rollup_20261109_c.json`，最大偏差 4e-05；三族机制数无逐命行，已标「源文件汇总值」。
+- P3：24 块上组合 +0.2552 < 单 cells +0.2865（差 −0.031 低于可判门）；12 块交互 −0.2083 [−0.3533,−0.0633] → 次可加。
+- 下一轮属 RSI 线（round_line=axisA 已写回）。
 
 ## 本轮（614–615）要点
 
