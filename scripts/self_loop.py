@@ -255,7 +255,10 @@ def main() -> int:
     ap.add_argument("--val", type=int, required=True)
     ap.add_argument("--families", default=",".join(FAMILIES))
     ap.add_argument("--select", choices=("survival", "acquisition"), default="survival")
+    ap.add_argument("--blocks", type=int, default=12)
     args = ap.parse_args()
+    global BLOCKS
+    BLOCKS = int(args.blocks)
     families = [f for f in args.families.split(",") if f]
     t0 = time.time()
     stamp = time.strftime("%Y%m%d_%H%M%S")
