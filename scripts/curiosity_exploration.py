@@ -88,6 +88,7 @@ class CuriosityAgent:
                  frontier_value_v2: bool = False,
                  frontier_horizon_mult: float = 1.0,
                  frontier_value_w: tuple | None = None,
+                 commit_steps: int = 0,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -263,6 +264,11 @@ class CuriosityAgent:
         # 0.02-0.49 versus -0.44..-0.97 for the hand-written formula). The weights are fixed
         # at deployment; None keeps the old branch byte-identical.
         self.frontier_value_w = tuple(frontier_value_w) if frontier_value_w is not None else None
+        # docs/549: hold a chosen target for up to commit_steps decisions. 0 = off,
+        # which keeps the branch below unreachable and the old behaviour exact.
+        self.commit_steps = int(commit_steps)
+        self._commit_target = None
+        self._commit_left = 0
         self._meal_gain_ema: float | None = None
         self._sweep_hit_ema = 0.8          # prior; docs/527 measured 0.78-0.84 at r6
         self._sweep_pending = False
@@ -1365,6 +1371,19 @@ class CuriosityAgent:
             self.census["forage"] += 1
             return Action.forage()
 
+        # docs/549: optional action commitment. Checked after flee and after the
+        # standing-on-food forage, so safety and eating still outrank it.
+        if self.commit_steps > 0 and self._commit_target is not None:
+            if self._commit_left > 0:
+                tx, ty = self._commit_target
+                d = math.hypot(tx - pos[0], ty - pos[1])
+                st = math.ceil(d / self.stride_plan)
+                if d > 1e-9 and st * self.step_cost < energy - 0.5:
+                    self._commit_left -= 1
+                    self.census["commit_hold"] += 1
+                    return self._move_toward(pos, tx, ty)
+            self._commit_target = None
+
         # docs/456: oracle departure (opt-in). Placed after flee and after the
         # "standing on food" forage, before every priced branch.
         if self.oracle_depart:
@@ -1597,12 +1616,18 @@ class CuriosityAgent:
             self._last_forage_id = eid
             if self.seg_type != "chain":
                 self._open_segment("chain", chain_value)
+            if self.commit_steps > 0:
+                self._commit_target = (tx, ty)
+                self._commit_left = self.commit_steps - 1
             return self._move_toward(pos, tx, ty)
         if front_target is not None:
             self.census["target_frontier"] += 1
             self._last_forage_id = None
             if self.seg_type != "frontier":
                 self._open_segment("frontier", front_value)
+            if self.commit_steps > 0:
+                self._commit_target = (front_target[0], front_target[1])
+                self._commit_left = self.commit_steps - 1
             return self._move_toward(pos, front_target[0], front_target[1])
         # 4.5) gamble tier: nothing affordable with a safety buffer, but with
         # rest_energy_gain=0 a positive-value trip that fits the bare tank
