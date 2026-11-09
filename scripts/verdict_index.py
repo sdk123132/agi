@@ -23,8 +23,38 @@ R = ROOT / "results"
 CORRECTIONS = ROOT / "configs" / "verdict_corrections.json"
 
 PATTERNS = ("stuck_escape*.json", "deep_sweep*.json", "placebo*.json",
-            "matched_placebo*.json", "split3*.json")
+            "matched_placebo*.json", "split3*.json",
+            "*_blocks_*.json")   # docs/523: the P3 block files were invisible here
 MAX_BYTES = 2 << 20          # never read the 600 MB summary.json files
+
+
+def _word_from_blocks(blob):
+    """Compute the word for a block file that carries no `verdict` key (docs/523).
+
+    Numbers only; the vocabulary still comes from v7 via scripts/verdict.py.
+    """
+    try:
+        from verdict import word           # same directory when run as a script
+    except Exception:                      # pragma: no cover
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("verdict",
+                                                      Path(__file__).with_name("verdict.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        word = mod.word
+    bd = blob.get("block_delta") or {}
+    s = blob.get("signs") or bd      # some files keep the counts inside block_delta
+    if "ci95" not in bd or bd.get("ci95") is None:
+        return None
+    kp, kn = s.get("positive", 0), s.get("negative", 0)
+    p = s.get("p_two_sided")
+    if p is None and (kp + kn) > 0:          # files that store counts but no p
+        import math
+        n_eff = kp + kn
+        tail = sum(math.comb(n_eff, i) for i in range(0, min(kp, kn) + 1)) / 2 ** n_eff
+        p = min(1.0, 2 * tail)
+    return word(kp, kn, bd["ci95"][0], bd["ci95"][1], 1.0 if p is None else p,
+                blob.get("blocks", 0))
 
 
 def main() -> int:
@@ -45,13 +75,20 @@ def main() -> int:
         except Exception:
             skipped.append({"file": f"results/{path.name}", "why": "not json"})
             continue
-        if not isinstance(blob, dict) or "verdict" not in blob:
+        if not isinstance(blob, dict):
             continue
         rel = f"results/{path.name}"
-        raw = blob["verdict"]
+        if "verdict" in blob:
+            raw, computed = blob["verdict"], False
+        else:
+            raw, computed = _word_from_blocks(blob), True
+            if raw is None:
+                skipped.append({"file": rel, "why": "no verdict and no block summary"})
+                continue
         fix = corr.get(rel)
         entries.append({"file": rel, "raw_verdict": raw,
                         "verdict": fix["verdict"] if fix else raw,
+                        "computed": computed,
                         "corrected_by": fix["doc"] if fix else None})
 
     stale = [e for e in entries if e["corrected_by"] and e["raw_verdict"] != e["verdict"]]

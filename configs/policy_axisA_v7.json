@@ -1,6 +1,7 @@
 {
   "policy_id": "axisA_v7",
   "created": "2026-11-09T20:55:00",
+  "updated": "2026-11-15: per_family rewritten to the 31-block evidence (docs/523); verdict_vocabulary and ceiling_rule untouched",
   "registry": "docs/374",
   "supersedes": "axisA_v6",
   "verdict_vocabulary": {
@@ -11,10 +12,10 @@
   },
   "ceiling_rule": "a loss larger than the headroom cannot be a ceiling artefact: headroom (1 - P0) must be compared with the loss before invoking saturation; if loss > headroom the sign is real",
   "per_family": {
-    "sparse_short6": {"plan_full_lo": true, "evidence": "docs/371 six blocks, t(5) CI [0.0224,0.1521], sign 6/6 p=0.0156", "status": "significant (>=6 blocks)"},
-    "sense_long": {"plan_full_lo": false, "status": "direction negative (2 blocks)", "note": "docs/374: the negative is a real loss (0.094 > headroom 0.054), not saturation"},
-    "sparse_mid": {"plan_full_lo": false, "status": "direction negative (2 blocks)", "note": "docs/373 continuous objective -0.127"},
-    "sparse_8": {"plan_full_lo": false, "status": "direction negative (2 blocks)"},
-    "sparse_short": {"plan_full_lo": null, "status": "undetermined (2 blocks)"}
+    "sparse_short6": {"plan_full_lo": true, "evidence": "docs/502+506, 62 blocks, +0.130, CI [0.114,0.147]; docs/371 six-block +0.0872 is low but not refuted (z=1.62)", "status": "significant better (62 blocks)"},
+    "sense_long": {"plan_full_lo": false, "evidence": "docs/509, 31 blocks, -0.049, CI [-0.067,-0.030], 5/31 blocks positive", "status": "significant worse (31 blocks)", "note": "docs/374's 'real loss, not saturation' now has a powered measurement behind it"},
+    "sparse_mid": {"plan_full_lo": false, "evidence": "docs/511, 31 blocks, -0.076, CI [-0.102,-0.051], 4/31 blocks positive", "status": "significant worse (31 blocks)", "note": "docs/373 continuous objective -0.127"},
+    "sparse_8": {"plan_full_lo": false, "evidence": "docs/486, 31 blocks, -0.020, CI [-0.042,+0.003]", "status": "below the gate (31 blocks)"},
+    "sparse_short": {"plan_full_lo": null, "evidence": "docs/500, 31 blocks, -0.020, CI [-0.043,+0.002]", "status": "below the gate (31 blocks)"}
   }
 }
