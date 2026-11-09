@@ -1590,9 +1590,30 @@ class CuriosityAgent:
                              else max(_pool, key=lambda c: c[1]))
                 elif _m == "cells":
                     _best = max(_cands, key=lambda c: c[2])
+                elif _m in ("rate", "rate_rt"):
+                    # docs/610 (L2, owner-approved 2026-11-17): a structural candidate
+                    # with zero fitted parameters.  score = new_cells * rho_hat / (steps + 1)
+                    # = cells discovered per step, priced by the measured density.  No
+                    # meal constant, no step_cost weight, no threshold to fit.
+                    # `rate_rt` also admits only trips it can pay for twice (out and
+                    # back): 2 * steps * step_cost <= energy - 0.5, and refuses to name
+                    # a frontier target when no candidate satisfies that.
+                    _rho_rate = self.rho_hat()
+                    _pool = _cands
+                    if _m == "rate_rt":
+                        _pool = [c for c in _cands
+                                 if 2.0 * c[1] * self.step_cost <= energy - 0.5]
+                    if _pool:
+                        _best = max(_pool,
+                                    key=lambda c: (c[2] * _rho_rate) / (c[1] + 1.0))
+                    else:
+                        _best = None
+                        front_target = None
+                        front_value = -1e9
                 else:
                     _best = max(_cands, key=lambda c: c[3])
-                front_value, front_target = _best[0], (_best[4], _best[5])
+                if _best is not None:
+                    front_value, front_target = _best[0], (_best[4], _best[5])
 
         chain_eff = chain_value * self._alpha("chain")
         front_eff = front_value * self._alpha("frontier")
