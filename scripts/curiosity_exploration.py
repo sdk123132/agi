@@ -91,6 +91,7 @@ class CuriosityAgent:
                  commit_steps: int = 0,
                  tie_mode: str = "off",
                  meal_prior: float | None = None,
+                 cost_prior: tuple | None = None,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -391,6 +392,10 @@ class CuriosityAgent:
         self.estimate_costs = estimate_costs
         self.passive_est = 1.0
         self.move_est = 1.5
+        # docs/563: optional carried cost prior (passive, move). None = defaults,
+        # so every existing branch stays byte-identical.
+        if cost_prior is not None:
+            self.passive_est, self.move_est = float(cost_prior[0]), float(cost_prior[1])
         self.prev_energy: float | None = None
         # docs/119: the density PRIOR is family knowledge (a pseudo-count), and
         # is the only thing about density that may be carried across worlds.
