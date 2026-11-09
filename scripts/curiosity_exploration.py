@@ -92,6 +92,7 @@ class CuriosityAgent:
                  tie_mode: str = "off",
                  meal_prior: float | None = None,
                  cost_prior: tuple | None = None,
+                 rho_prior_counts: float | None = None,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -403,7 +404,7 @@ class CuriosityAgent:
         # carrying them switches off exploration (sweep_cutoff fires at once)
         # and inflates the denominator of rho_hat. Default 3.0 keeps
         # rho_hat() bit-identical to v0.11.
-        self.rho_prior_counts = 3.0
+        self.rho_prior_counts = 3.0 if rho_prior_counts is None else float(rho_prior_counts)
         # v0.10 budget-aware planning is the default: it scores every option in
         # STEPS OF REMAINING LIFE (chain travel+forage+rest tail vs sweep
         # travel+promised tail), which took the 7-world total from 2.337 to
