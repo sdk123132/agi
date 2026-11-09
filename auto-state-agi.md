@@ -1,14 +1,20 @@
 # auto-state-agi.md — 自动化状态
 
-last_run: 2026-11-17 19:20
-docs_cursor: 603
-band_cursor: 602 用 1209600–1211999（sparse_mid 24 块）；下一可用从 1212000 起，用前读账本 + grep
+last_run: 2026-11-17 20:20
+docs_cursor: 605
+band_cursor: 604 用 1212000–1213199（sparse_mid）与 1213200–1214399（sense）；下一可用从 1214400 起，用前读账本 + grep
 running: 无
-next: 604 nearest 的机制（采集率）+ nearest 在 sense_long 是否也能改变行为
+next: 606 nearest 在 sense_long 的 24 块判决（存活 +0.031 待判；装置 0.565）
 blocking: 无
-last_blocks: 24（602/603，sparse_mid）
-last_mde: 0.1126（602，24 块，观测 SD 0.267）
-last_verdict_word: 优于（603：nearest +0.1406 [0.028,0.253]，第五族采纳，v10）
+last_blocks: 12（604/605，每族 12 块）
+last_mde: 0.039（604 参考；主判为率/活性）
+last_verdict_word: M1 成立（605：nearest 机制 +3.46；sense 里 nearest 活，动作差 0.565）
+
+## 本轮（604–605）要点
+
+- **604**：nearest 的机制（sparse_mid）+ sense 活性，384 命。
+- **605**：sparse_mid 采集率 **+3.46 [0.88,6.04]**（同机制，量级更小）；sense 动作差 **0.565**（nearest 活，cells 是 0.000），存活 0.844→0.875 待判。
+- 处置：606 给 sense 做 24 块判决。
 
 ## 本轮（602–603）要点
 
@@ -233,7 +239,9 @@ last_verdict_word: 优于（603：nearest +0.1406 [0.028,0.253]，第五族采�
 
 ## history（近 10 轮，一行一行）
 
-- 2026-11-17 19:00 docs/602　预注册：nearest 复现（sparse_mid 24 块）　384 命　提交（本轮 1/2）
+- 2026-11-17 20:00 docs/604　预注册：nearest 机制 + sense 活性　384 命　提交（本轮 1/2）
+- 2026-11-17 20:20 docs/605　机制 +3.46；sense 里 nearest 活（0.565），存活 +0.031 待判　提交（本轮 2/2）
+- 2026-11-17 19:00 docs/602　预注册：nearest 复现（sparse_mid 24 块）　384 命　提交 fc10111
 - 2026-11-17 19:20 docs/603　nearest +0.1406 复现；v10 第五族采纳　提交（本轮 2/2）
 - 2026-11-17 18:00 docs/600　预注册：L2-B 规则迁移（sparse_mid）　576 命　提交 47a52e2
 - 2026-11-17 18:20 docs/601　cells 未迁移（+0.021 n.s.）；nearest +0.115 有效　提交（本轮 2/2）
