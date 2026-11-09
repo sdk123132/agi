@@ -446,7 +446,7 @@ def transfer_world(kind: str, seed: int) -> EnvironmentConfig:
                     "stride_short", "stride_long", "both_wrong", "both_reverse",
                     "sense_short", "sense_long", "sparse_short", "sparse_mid",
                     "sparse_8", "sparse_mid4", "sparse_short4",
-                    "sparse_mid6", "sparse_short6"):
+                    "sparse_mid6", "sparse_short6", "sparse_short5"):
         raise ValueError(f"unknown transfer world {kind}")
     config = make_world(int(seed))
     if kind == "source":
@@ -506,6 +506,13 @@ def transfer_world(kind: str, seed: int) -> EnvironmentConfig:
             Resource(r.entity_id, r.x, r.y, 50.0) for r in config.resources[::2]))
     elif kind == "sparse_short6":
         config = replace(config, sensor_radius=6.0, resources=tuple(
+            Resource(r.entity_id, r.x, r.y, 100.0) for r in config.resources[::4]))
+    elif kind == "sparse_short5":
+        # docs/524: the radius knee. sparse_short4 (4.0) and sparse_short (2.5) both sit
+        # near zero while sparse_short6 (6.0) jumps to +0.13, so 5.0 is the midpoint that
+        # tells us whether the effect is a threshold at 6.0 or a smooth rise. Same food
+        # and layout as the other two 6x100 families; only sensor_radius differs.
+        config = replace(config, sensor_radius=5.0, resources=tuple(
             Resource(r.entity_id, r.x, r.y, 100.0) for r in config.resources[::4]))
     return config
 

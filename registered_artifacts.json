@@ -41626,7 +41626,7 @@
     "src/viability_agi/episode.py": "a2010c58ad26e976caa12bb0e8212baca4b63d7c24dcd1059a8e68de0f0c9958",
     "src/viability_agi/episodic_fema.py": "16e322227b8fcb69c69efbf68370e5dfc456b2ffa5ba7147822c38c1bbcb4f77",
     "src/viability_agi/event_log.py": "d09fca7a7eed987d0ceca3b82c001243aa8ae61ccb79e46bc67157e7cb9c830b",
-    "src/viability_agi/perturbations.py": "a1285fd315a1eefb75ed7a3e9818f10c3d96001fc1a1263a33af1be4343d0796",
+    "src/viability_agi/perturbations.py": "63b9df86029a31c871a1b1bde6bc6ec7cd6be89b45246fbe846959b8a439cb17",
     "src/viability_agi/replay.py": "ec668ec4c22569cab2505250983a239d80de52910d4ca404423df40d46e6b0b1",
     "src/viability_agi/rl_agent.py": "595216e7a0b119eacf4a4374e14324940a8d8bc8002859ec9776f6c1e72570b8",
     "src/viability_agi/semantic_memory.py": "a509eabee57e02ac3445ed5e52f524b3bc14f6f8292b3df609de8fbee889aa74",
