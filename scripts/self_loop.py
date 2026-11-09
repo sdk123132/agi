@@ -288,6 +288,8 @@ def main() -> int:
                                    "val_best": best_val,
                                    "same_arm": bool(win_struct == win_outcome)},
                      "struct_vs_val_best": stats(deltas(va, win_struct, best_val)),
+                     "struct_vs_outcome": stats(deltas(va, win_struct, win_outcome)),
+                     "discriminating": bool(win_struct != win_outcome),
                      "struct_vs_value": stats(deltas(va, win_struct, "value")),
                      "outcome_vs_value": stats(deltas(va, win_outcome, "value"))}
             entry["P1_pass"] = bool(
