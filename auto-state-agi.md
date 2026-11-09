@@ -1,14 +1,19 @@
 # auto-state-agi.md — 自动化状态
 
-last_run: 2026-11-17 13:00
-docs_cursor: 591
-band_cursor: 589 用 1190400–1192799；591 无新实验，下一可用仍为 1192800，用前读账本 + grep
+last_run: 2026-11-17 14:20
+docs_cursor: 593
+band_cursor: 592 用 1192800/1194000/1195200（各 12 块）；下一可用从 1196400 起，用前读账本 + grep
 running: 无
-next: 592 族外扩展——`sparse_mid` / `sparse_8` / `sparse_short` 各 12 块，`cells` 对 value，画全边界
+next: 594 sparse_8 与 sparse_short 各 24 块独立复现（只 cells vs value）；过则 v9 加入族内采纳
 blocking: 无
-last_blocks: 12（589/590）
-last_mde: 0.039（589 参考）
-last_verdict_word: 落地（591：v8 写入 mid6/short6 族内 `frontier_pick=cells`）
+last_blocks: 12（592/593，每族 12 块）
+last_mde: 0.039（592，12 块，SD≈0.0618）
+last_verdict_word: M1 成立（593：sparse_8 +0.125、sparse_short +0.188，待复现）
+
+## 本轮（592–593）要点
+
+- **592**：族外边界三族（sparse_mid / sparse_8 / sparse_short）各 12 块，576 命。
+- **593**：sparse_8 **+0.125 [0.008, 0.242]**、sparse_short **+0.188 [0.016, 0.359]**（M1 成立，待 24 块复现）；sparse_mid +0.135 [−0.032, 0.303] 不可判。装置 0.66–0.68。
 
 ## 本轮（591，落地）要点
 
@@ -200,7 +205,9 @@ last_verdict_word: 落地（591：v8 写入 mid6/short6 族内 `frontier_pick=ce
 
 ## history（近 10 轮，一行一行）
 
-- 2026-11-17 13:00 docs/591　落地：configs/policy_axisA_v8.json（mid6/short6 族内 cells）　提交（本轮）
+- 2026-11-17 14:00 docs/592　预注册：族外边界（3 族 × 12 块）　576 命　提交（本轮 1/2）
+- 2026-11-17 14:20 docs/593　sparse_8 +0.125、sparse_short +0.188（待复现）；sparse_mid 不可判　提交（本轮 2/2）
+- 2026-11-17 13:00 docs/591　落地：configs/policy_axisA_v8.json（mid6/short6 族内 cells）　提交 bf750d9
 - 2026-11-17 12:00 docs/589　预注册：拆率（meals/100、gain/meal、dist/100）　384 命　提交 6357f3f
 - 2026-11-17 12:20 docs/590　机制闭环：采集率 +4.6/+9.0 餐/百步，单餐更小、走更多　提交（本轮 2/2）
 - 2026-11-17 11:00 docs/587　预注册：能量路径（步数/终局能量/斜率）　384 命　提交 f62da28
