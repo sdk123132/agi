@@ -1,14 +1,20 @@
 # auto-state-agi.md — 自动化状态
 
-last_run: 2026-11-17 17:20
-docs_cursor: 599
-band_cursor: 598 用 1204800–1207199（sparse_short 24 块）；下一可用从 1207200 起，用前读账本 + grep
+last_run: 2026-11-17 18:20
+docs_cursor: 601
+band_cursor: 600 用 1207200–1209599（sparse_mid 24 块）；下一可用从 1209600 起，用前读账本 + grep
 running: 无
-next: 600 收口——可引用的汇总（效应/机制/边界/与 P3 次可加/v9 与回退/未做项）
+next: 602 `nearest:0.10` 在 sparse_mid 新带 24 块复现；过了 → v10 给 sparse_mid 采纳 nearest
 blocking: 无
-last_blocks: 24（598/599，sparse_short）
-last_mde: 0.026（598 参考；主判为率）
-last_verdict_word: M1 成立（599：sparse_short 采集率 +5.03 [2.30,7.75]，四族机制闭环）
+last_blocks: 24（600/601，sparse_mid）
+last_mde: 0.109（600，24 块，cells）；nearest 0.082
+last_verdict_word: M2（601：cells 未迁到 sparse_mid；nearest +0.115 有效，待复现）
+
+## 本轮（600–601）要点
+
+- **600**：L2-B 规则迁移——把 `cells` 搬到唯一未判族 sparse_mid，三臂 24 块，576 命。
+- **601**：**cells 未迁移**（+0.021 [−0.088,+0.129]，MDE 0.109）；但对照 `nearest` **+0.115 [0.032,0.197]**（17/24 正）。说明规则级迁移存在，但不是一条规则通吃。
+- 处置：602 复现 nearest，过了给 sparse_mid 采纳 nearest（非 cells）。
 
 ## 本轮（598–599）要点
 
@@ -221,7 +227,9 @@ last_verdict_word: M1 成立（599：sparse_short 采集率 +5.03 [2.30,7.75]，
 
 ## history（近 10 轮，一行一行）
 
-- 2026-11-17 17:00 docs/598　预注册：sparse_short 率复现（24 块）　384 命　提交（本轮 1/2）
+- 2026-11-17 18:00 docs/600　预注册：L2-B 规则迁移（sparse_mid）　576 命　提交（本轮 1/2）
+- 2026-11-17 18:20 docs/601　cells 未迁移（+0.021 n.s.）；nearest +0.115 有效　提交（本轮 2/2）
+- 2026-11-17 17:00 docs/598　预注册：sparse_short 率复现（24 块）　384 命　提交 07f4f0c
 - 2026-11-17 17:20 docs/599　机制闭环：+5.03 [2.30,7.75]，四族均由采集频率解释　提交（本轮 2/2）
 - 2026-11-17 16:00 docs/596　预注册：机制外推（sparse_8/short 的率）　384 命　提交 0fb3132
 - 2026-11-17 16:20 docs/597　sparse_8 机制成立（+7.82）；sparse_short 不可判　提交（本轮 2/2）
