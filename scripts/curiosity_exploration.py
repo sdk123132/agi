@@ -96,6 +96,8 @@ class CuriosityAgent:
                  rho_bonus: float = 0.0,
                  frontier_gate: str = "off",
                  gate_theta: float = 0.0,
+                 frontier_pick: str = "value",
+                 pick_margin: float = 0.10,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -417,6 +419,9 @@ class CuriosityAgent:
         # skip the candidate when it falls below.
         self.frontier_gate = str(frontier_gate)
         self.gate_theta = float(gate_theta)
+        # docs/575: WHICH frontier candidate to take (not whether). "value" = legacy.
+        self.frontier_pick = str(frontier_pick)
+        self.pick_margin = float(pick_margin)
         # v0.10 budget-aware planning is the default: it scores every option in
         # STEPS OF REMAINING LIFE (chain travel+forage+rest tail vs sweep
         # travel+promised tail), which took the 7-world total from 2.337 to
@@ -1524,6 +1529,7 @@ class CuriosityAgent:
         )
 
         if _sweep_ok and self.frontier and self.rho_hat() > 0:
+            _cands = []
             nearest = sorted(
                 self.frontier,
                 key=lambda c: math.hypot(c[0] + 0.5 - pos[0], c[1] + 0.5 - pos[1]),
@@ -1569,8 +1575,24 @@ class CuriosityAgent:
                 # not be scaled or charged again.
                 if self.frontier_value_w is None:
                     value = _gross * self.frontier_horizon_mult - steps * self.step_cost
-                if value > front_value and steps * self.step_cost < energy - 0.5:
-                    front_value, front_target = value, (cx, cy)
+                if steps * self.step_cost < energy - 0.5:
+                    _cands.append((value, steps, new_cells,
+                                   energy - steps * self.step_cost, cx, cy))
+                    if value > front_value:
+                        front_value, front_target = value, (cx, cy)
+            if self.frontier_pick != "value" and _cands:
+                _m = self.frontier_pick
+                if _m in ("nearest", "farthest"):
+                    _vmax = max(c[0] for c in _cands)
+                    _thr = _vmax - self.pick_margin * max(1.0, abs(_vmax))
+                    _pool = [c for c in _cands if c[0] >= _thr]
+                    _best = (min(_pool, key=lambda c: c[1]) if _m == "nearest"
+                             else max(_pool, key=lambda c: c[1]))
+                elif _m == "cells":
+                    _best = max(_cands, key=lambda c: c[2])
+                else:
+                    _best = max(_cands, key=lambda c: c[3])
+                front_value, front_target = _best[0], (_best[4], _best[5])
 
         chain_eff = chain_value * self._alpha("chain")
         front_eff = front_value * self._alpha("frontier")
