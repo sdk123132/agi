@@ -1564,6 +1564,7 @@ class CuriosityAgent:
             if self.tie_mode != "off" and front_target is not None and chain_first is not None:
                 _lc, _lf = min(life_chain, cap), min(life_front, cap)
                 if abs(_lc - _lf) <= 0.10 * max(_lc, _lf, 1.0):
+                    self.census["tiebreak_trigger"] += 1
                     _stf = math.ceil(math.hypot(front_target[0] - pos[0],
                                                 front_target[1] - pos[1]) / self.stride_plan)
                     _stc = math.ceil(math.hypot(chain_first[0] - pos[0],
