@@ -1,14 +1,20 @@
 # auto-state-agi.md — 自动化状态
 
-last_run: 2026-11-17 18:20
-docs_cursor: 601
-band_cursor: 600 用 1207200–1209599（sparse_mid 24 块）；下一可用从 1209600 起，用前读账本 + grep
+last_run: 2026-11-17 19:20
+docs_cursor: 603
+band_cursor: 602 用 1209600–1211999（sparse_mid 24 块）；下一可用从 1212000 起，用前读账本 + grep
 running: 无
-next: 602 `nearest:0.10` 在 sparse_mid 新带 24 块复现；过了 → v10 给 sparse_mid 采纳 nearest
+next: 604 nearest 的机制（采集率）+ nearest 在 sense_long 是否也能改变行为
 blocking: 无
-last_blocks: 24（600/601，sparse_mid）
-last_mde: 0.109（600，24 块，cells）；nearest 0.082
-last_verdict_word: M2（601：cells 未迁到 sparse_mid；nearest +0.115 有效，待复现）
+last_blocks: 24（602/603，sparse_mid）
+last_mde: 0.1126（602，24 块，观测 SD 0.267）
+last_verdict_word: 优于（603：nearest +0.1406 [0.028,0.253]，第五族采纳，v10）
+
+## 本轮（602–603）要点
+
+- **602**：nearest 在 sparse_mid 新带 24 块复现，384 命。
+- **603**：**M1 成立**。nearest−value = **+0.1406 [0.028,0.253]**，14/24 正，装置 0.682 → **v10 第五族采纳（规则 nearest）**。
+- 意义：L2-B 首条正证据——“非 value 规则类”可迁移，具体哪条取决于族结构。
 
 ## 本轮（600–601）要点
 
@@ -227,7 +233,9 @@ last_verdict_word: M2（601：cells 未迁到 sparse_mid；nearest +0.115 有效
 
 ## history（近 10 轮，一行一行）
 
-- 2026-11-17 18:00 docs/600　预注册：L2-B 规则迁移（sparse_mid）　576 命　提交（本轮 1/2）
+- 2026-11-17 19:00 docs/602　预注册：nearest 复现（sparse_mid 24 块）　384 命　提交（本轮 1/2）
+- 2026-11-17 19:20 docs/603　nearest +0.1406 复现；v10 第五族采纳　提交（本轮 2/2）
+- 2026-11-17 18:00 docs/600　预注册：L2-B 规则迁移（sparse_mid）　576 命　提交 47a52e2
 - 2026-11-17 18:20 docs/601　cells 未迁移（+0.021 n.s.）；nearest +0.115 有效　提交（本轮 2/2）
 - 2026-11-17 17:00 docs/598　预注册：sparse_short 率复现（24 块）　384 命　提交 07f4f0c
 - 2026-11-17 17:20 docs/599　机制闭环：+5.03 [2.30,7.75]，四族均由采集频率解释　提交（本轮 2/2）
