@@ -86,6 +86,7 @@ class CuriosityAgent:
                  sweep_cutoff: float = 0.95, room_walk: bool = False,
                  marginal_pricing: bool = False, rest_floor: bool = False,
                  frontier_value_v2: bool = False,
+                 frontier_horizon_mult: float = 1.0,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -256,6 +257,7 @@ class CuriosityAgent:
         # per meal * measured sweep hit rate`. Both measured quantities are the agent's
         # own (no peeking). Default False keeps the old branch byte-identical.
         self.frontier_value_v2 = bool(frontier_value_v2)
+        self.frontier_horizon_mult = float(frontier_horizon_mult)
         self._meal_gain_ema: float | None = None
         self._sweep_hit_ema = 0.8          # prior; docs/527 measured 0.78-0.84 at r6
         self._sweep_pending = False
@@ -1484,12 +1486,15 @@ class CuriosityAgent:
                     _found = min(1.0, new_cells * self.rho_hat())
                     _gain = (self._meal_gain_ema if self._meal_gain_ema is not None
                              else self.meal * 0.5)
-                    value = _found * _gain * self._sweep_hit_ema - steps * self.step_cost
+                    _gross = _found * _gain * self._sweep_hit_ema
                 elif self.frontier_value_hook is not None:
-                    value = (self.frontier_value_hook(new_cells, steps, d, self, energy) * self.meal
-                             - steps * self.step_cost)
+                    _gross = self.frontier_value_hook(new_cells, steps, d, self, energy) * self.meal
                 else:
-                    value = new_cells * self.rho_hat() * self.meal - steps * self.step_cost
+                    _gross = new_cells * self.rho_hat() * self.meal
+                # docs/532: the value is a ticket of a measured maturity (~30 steps, docs/531).
+                # `frontier_horizon_mult` stretches that ticket to a longer horizon without
+                # touching the cost term; 1.0 keeps every existing result bit-identical.
+                value = _gross * self.frontier_horizon_mult - steps * self.step_cost
                 if value > front_value and steps * self.step_cost < energy - 0.5:
                     front_value, front_target = value, (cx, cy)
 
