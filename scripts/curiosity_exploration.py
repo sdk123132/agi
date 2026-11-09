@@ -85,6 +85,7 @@ class CuriosityAgent:
     def __init__(self, config, carry: dict | None = None, plan: bool = True,
                  sweep_cutoff: float = 0.95, room_walk: bool = False,
                  marginal_pricing: bool = False, rest_floor: bool = False,
+                 frontier_value_v2: bool = False,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -247,6 +248,18 @@ class CuriosityAgent:
         # (b) rest_floor: add "stand still until death" as a third option in
         #     the remaining-life comparison; act only if it beats the floor.
         self.marginal_pricing = marginal_pricing
+        # docs/528: calibrated frontier value. docs/527 measured the default formula
+        # over-estimating the energy a sweep actually yields by 2.2-3.8x, and the error
+        # grows with resource density because eating is cap-limited: a sweep buys about
+        # ONE meal cluster whatever the disc contains. v2 replaces
+        # `new_cells * rho_hat * meal` by `min(1, expected resources) * measured gain
+        # per meal * measured sweep hit rate`. Both measured quantities are the agent's
+        # own (no peeking). Default False keeps the old branch byte-identical.
+        self.frontier_value_v2 = bool(frontier_value_v2)
+        self._meal_gain_ema: float | None = None
+        self._sweep_hit_ema = 0.8          # prior; docs/527 measured 0.78-0.84 at r6
+        self._sweep_pending = False
+        self._sweep_age = 0
         self.rest_floor = rest_floor
         # Diagnostic only: scales the counterfactual price. 1.0 is the value
         # derived from the energy ledger (move surcharge); other values exist
@@ -1274,6 +1287,11 @@ class CuriosityAgent:
         in this wrapper rather than in the ~8 return points of the decision
         body, which is what keeps the default branch byte-identical to v0.11.
         """
+        if self.frontier_value_v2 and self._sweep_pending:
+            self._sweep_age += 1
+            if self._sweep_age > 20:
+                self._sweep_hit_ema += 0.2 * (0.0 - self._sweep_hit_ema)
+                self._sweep_pending = False
         if self.stuck_escape and self.last_focus is not None \
                 and self.last_focus.get("branch") != "rest":
             # docs/391: only a CONSECUTIVE run of fallback rests counts; any
@@ -1462,7 +1480,12 @@ class CuriosityAgent:
                     if (ii, jj) not in self.obs_cells
                     and math.hypot(ii + 0.5 - cx, jj + 0.5 - cy) <= r
                 )
-                if self.frontier_value_hook is not None:
+                if self.frontier_value_v2:
+                    _found = min(1.0, new_cells * self.rho_hat())
+                    _gain = (self._meal_gain_ema if self._meal_gain_ema is not None
+                             else self.meal * 0.5)
+                    value = _found * _gain * self._sweep_hit_ema - steps * self.step_cost
+                elif self.frontier_value_hook is not None:
                     value = (self.frontier_value_hook(new_cells, steps, d, self, energy) * self.meal
                              - steps * self.step_cost)
                 else:
@@ -1503,6 +1526,9 @@ class CuriosityAgent:
                     _k = "plan_hook_chain" if prefer_chain else "plan_hook_frontier"
                     self.census[_k] = self.census.get(_k, 0) + 1
             self.census["plan_chain" if prefer_chain else "plan_frontier"] += 1
+            if self.frontier_value_v2 and not prefer_chain:
+                self._sweep_pending = True
+                self._sweep_age = 0
 
         # v0.13 (b) rest_floor: the plan above pits chain against frontier but
         # never against "stand still until death". In a knife-edge world that
@@ -1647,6 +1673,14 @@ class CuriosityAgent:
 
     def learn_step(self, action: Action, info: dict, obs: Observation) -> None:
         """Post-step update from realized outcome (the loop's 后果)."""
+        if self.frontier_value_v2:
+            _g = float(info.get("energy_gained", 0.0) or 0.0)
+            if _g > 0:
+                self._meal_gain_ema = (_g if self._meal_gain_ema is None
+                                       else self._meal_gain_ema + 0.2 * (_g - self._meal_gain_ema))
+                if self._sweep_pending:
+                    self._sweep_hit_ema += 0.2 * (1.0 - self._sweep_hit_ema)
+                    self._sweep_pending = False
         # docs/126: consume the decision's distance ONCE. Any forage issued by a
         # path that does not record a distance leaves None -> no measurement,
         # instead of silently reusing the previous step's distance.
