@@ -1,0 +1,23 @@
+{
+  "policy_id": "axisA_v9",
+  "created": "2026-11-17T15:20:00",
+  "updated": "2026-11-17: frontier_pick=cells extended to sparse_8 and sparse_short after the 24-block replication in docs/594; every other key is carried over from v8 unchanged",
+  "registry": "docs/595",
+  "supersedes": "axisA_v8",
+  "verdict_vocabulary": {
+    "1-2 blocks": {"strongest_allowed": "direction positive / direction negative", "forbidden": ["better than", "worse than", "significant"], "note": "block-level t(1) CI is ~[-0.43,+0.53]; sign test p=0.25"},
+    "3-5 blocks": {"strongest_allowed": "better / worse", "requires": "block-level t CI excludes 0 and sign test p < 0.10"},
+    ">=6 blocks": {"strongest_allowed": "significantly better / worse", "requires": "block-level t(df>=5) CI excludes 0 and sign test p < 0.05"},
+    "units": "outermost independent unit (block), never seeds within a block"
+  },
+  "ceiling_rule": "a loss larger than the headroom cannot be a ceiling artefact: headroom (1 - P0) must be compared with the loss before invoking saturation; if loss > headroom the sign is real",
+  "per_family": {
+    "sparse_short6": {"plan_full_lo": true, "frontier_pick": "cells", "evidence": "P3: docs/502+506, 62 blocks, +0.130, CI [0.114,0.147]. cells: docs/581 D-arm (cells+P3) +0.2552 [0.1831,0.3274], 21/24 blocks positive; cells alone +0.2865 [0.2160,0.3569] but that arm has P3 off, so the combination is what this entry runs", "status": "significant better (24 blocks, combination arm)"},
+    "sparse_mid6": {"plan_full_lo": false, "frontier_pick": "cells", "evidence": "docs/578, 24 blocks, +0.2656 [0.1990,0.3322], 23/24 blocks positive; mechanism in docs/590 (acquisition rate +4.6 meals per 100 steps)", "status": "significant better (24 blocks)"},
+    "sparse_8": {"plan_full_lo": false, "frontier_pick": "cells", "evidence": "docs/594, 24 blocks, +0.1458 [0.0350,0.2566], device 0.679; first seen at 12 blocks in docs/593", "status": "significant better (24 blocks)"},
+    "sparse_short": {"plan_full_lo": false, "frontier_pick": "cells", "evidence": "docs/594, 24 blocks, +0.2031 [0.0933,0.3130], device 0.665; first seen at 12 blocks in docs/593", "status": "significant better (24 blocks)"},
+    "sense_long": {"plan_full_lo": false, "evidence": "docs/509, 31 blocks, -0.049, CI [-0.067,-0.030], 5/31 blocks positive; cells is a no-op here (docs/580, 0.000)", "status": "significant worse (31 blocks)", "note": "cells not adopted: zero action change in this family"},
+    "sparse_mid": {"plan_full_lo": false, "evidence": "docs/511, 31 blocks, -0.076, CI [-0.102,-0.051], 4/31 blocks positive; cells +0.135 at 12 blocks does not clear the gate (docs/593)", "status": "significant worse (31 blocks)", "note": "cells not adopted: unjudgeable at 12 blocks"},
+    "sparse_short_old": {"plan_full_lo": null, "evidence": "docs/500, 31 blocks, -0.020, CI [-0.043,+0.002]", "status": "below the gate (31 blocks)", "note": "legacy name kept for completeness; the adopted entry is sparse_short"}
+  }
+}

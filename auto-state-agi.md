@@ -1,14 +1,19 @@
 # auto-state-agi.md — 自动化状态
 
-last_run: 2026-11-17 14:20
-docs_cursor: 593
-band_cursor: 592 用 1192800/1194000/1195200（各 12 块）；下一可用从 1196400 起，用前读账本 + grep
+last_run: 2026-11-17 15:20
+docs_cursor: 595
+band_cursor: 594 用 1196400–1198799（sparse_8）与 1198800–1201199（sparse_short，各 24 块）；下一可用从 1201200 起，用前读账本 + grep
 running: 无
-next: 594 sparse_8 与 sparse_short 各 24 块独立复现（只 cells vs value）；过则 v9 加入族内采纳
+next: 596 机制外推——把 589 的拆率复制到 sparse_8/sparse_short，看“采集率更高”是否也是它们的机制
 blocking: 无
-last_blocks: 12（592/593，每族 12 块）
-last_mde: 0.039（592，12 块，SD≈0.0618）
-last_verdict_word: M1 成立（593：sparse_8 +0.125、sparse_short +0.188，待复现）
+last_blocks: 24（594/595，每族 24 块）
+last_mde: 0.111（594，24 块，观测 SD 0.262）
+last_verdict_word: M1 成立（595：sparse_8 +0.146、sparse_short +0.203，v9 四族采纳）
+
+## 本轮（594–595）要点
+
+- **594**：sparse_8 / sparse_short 各 24 块复现，768 命。
+- **595**：**两族都复现**。sparse_8 +0.146 [0.035,0.257]；sparse_short +0.203 [0.093,0.313]；装置 0.68/0.67。v9 四族采纳（mid6/short6/sparse_8/sparse_short）。
 
 ## 本轮（592–593）要点
 
@@ -205,7 +210,9 @@ last_verdict_word: M1 成立（593：sparse_8 +0.125、sparse_short +0.188，待
 
 ## history（近 10 轮，一行一行）
 
-- 2026-11-17 14:00 docs/592　预注册：族外边界（3 族 × 12 块）　576 命　提交（本轮 1/2）
+- 2026-11-17 15:00 docs/594　预注册：两族 24 块复现　768 命　提交（本轮 1/2）
+- 2026-11-17 15:20 docs/595　两族复现成立；v9 四族采纳（+0.146 / +0.203）　提交（本轮 2/2）
+- 2026-11-17 14:00 docs/592　预注册：族外边界（3 族 × 12 块）　576 命　提交 f2bbd67
 - 2026-11-17 14:20 docs/593　sparse_8 +0.125、sparse_short +0.188（待复现）；sparse_mid 不可判　提交（本轮 2/2）
 - 2026-11-17 13:00 docs/591　落地：configs/policy_axisA_v8.json（mid6/short6 族内 cells）　提交 bf750d9
 - 2026-11-17 12:00 docs/589　预注册：拆率（meals/100、gain/meal、dist/100）　384 命　提交 6357f3f
