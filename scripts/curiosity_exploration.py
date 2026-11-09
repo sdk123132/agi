@@ -93,6 +93,7 @@ class CuriosityAgent:
                  meal_prior: float | None = None,
                  cost_prior: tuple | None = None,
                  rho_prior_counts: float | None = None,
+                 rho_bonus: float = 0.0,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -405,6 +406,10 @@ class CuriosityAgent:
         # and inflates the denominator of rho_hat. Default 3.0 keeps
         # rho_hat() bit-identical to v0.11.
         self.rho_prior_counts = 3.0 if rho_prior_counts is None else float(rho_prior_counts)
+        # docs/567: separate the DENSITY BELIEF from the EXPLORATION BONUS.
+        # rho_hat() stays the belief; rho_value() adds the bonus for planning only.
+        # Default 0.0 keeps every existing branch byte-identical.
+        self.rho_bonus = float(rho_bonus)
         # v0.10 budget-aware planning is the default: it scores every option in
         # STEPS OF REMAINING LIFE (chain travel+forage+rest tail vs sweep
         # travel+promised tail), which took the 7-world total from 2.337 to
@@ -685,6 +690,16 @@ class CuriosityAgent:
         exploration, data-driven convergence.
         """
         return (self.discovered + self.rho_prior_counts) / (self.new_cells_seen + 50.0)
+
+    def rho_value(self) -> float:
+        """docs/567: the density used in PLANNING = belief + explicit bonus.
+
+        Keeping the two terms apart lets an experiment carry a truthful belief
+        (rho_prior_counts) while holding the exploration optimism (rho_bonus)
+        constant. Default rho_bonus=0.0 makes this identical to rho_hat().
+        """
+        return (self.discovered + self.rho_prior_counts + self.rho_bonus) / (
+            self.new_cells_seen + 50.0)
 
     def rho_gate(self) -> float:
         """docs/147: the density the GATE reads; identical to rho_hat by default."""
@@ -1533,7 +1548,7 @@ class CuriosityAgent:
                 elif self.frontier_value_hook is not None:
                     _gross = self.frontier_value_hook(new_cells, steps, d, self, energy) * self.meal
                 else:
-                    _gross = new_cells * self.rho_hat() * self.meal
+                    _gross = new_cells * self.rho_value() * self.meal
                 # docs/532: the value is a ticket of a measured maturity (~30 steps, docs/531).
                 # `frontier_horizon_mult` stretches that ticket to a longer horizon without
                 # touching the cost term; 1.0 keeps every existing result bit-identical.
