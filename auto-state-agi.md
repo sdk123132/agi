@@ -1,14 +1,19 @@
 # auto-state-agi.md — 自动化状态
 
-last_run: 2026-11-17 12:20
-docs_cursor: 590
-band_cursor: 589 用 1190400–1191599（mid6）与 1191600–1192799（short6）；下一可用从 1192800 起，用前读账本 + grep
+last_run: 2026-11-17 13:00
+docs_cursor: 591
+band_cursor: 589 用 1190400–1192799；591 无新实验，下一可用仍为 1192800，用前读账本 + grep
 running: 无
-next: 591 落地——把 `frontier_pick=cells` 写进 configs 的 mid6/short6 族内默认 + 汇总文档 + docs/88 谱系注记
+next: 592 族外扩展——`sparse_mid` / `sparse_8` / `sparse_short` 各 12 块，`cells` 对 value，画全边界
 blocking: 无
-last_blocks: 12（589/590，每族 12 块）
-last_mde: 0.039（589 参考；主判为率）
-last_verdict_word: M1 成立（590：采集率 +4.6/+9.0 餐/百步，机制闭环）
+last_blocks: 12（589/590）
+last_mde: 0.039（589 参考）
+last_verdict_word: 落地（591：v8 写入 mid6/short6 族内 `frontier_pick=cells`）
+
+## 本轮（591，落地）要点
+
+- 新增 `configs/policy_axisA_v8.json`：mid6 加 `frontier_pick=cells`（plan 关）；short6 加 `frontier_pick=cells`（**plan_full_lo 保持 v7 的 true**，按 581 的 D 臂 +0.255 记账）。
+- v7 原样保留；回退只需改引用。其它族、verdict_vocabulary、ceiling_rule 均未动。
 
 ## 本轮（589–590）要点
 
@@ -195,7 +200,8 @@ last_verdict_word: M1 成立（590：采集率 +4.6/+9.0 餐/百步，机制闭�
 
 ## history（近 10 轮，一行一行）
 
-- 2026-11-17 12:00 docs/589　预注册：拆率（meals/100、gain/meal、dist/100）　384 命　提交（本轮 1/2）
+- 2026-11-17 13:00 docs/591　落地：configs/policy_axisA_v8.json（mid6/short6 族内 cells）　提交（本轮）
+- 2026-11-17 12:00 docs/589　预注册：拆率（meals/100、gain/meal、dist/100）　384 命　提交 6357f3f
 - 2026-11-17 12:20 docs/590　机制闭环：采集率 +4.6/+9.0 餐/百步，单餐更小、走更多　提交（本轮 2/2）
 - 2026-11-17 11:00 docs/587　预注册：能量路径（步数/终局能量/斜率）　384 命　提交 f62da28
 - 2026-11-17 11:20 docs/588　机制定位：多活 +24/+36 步、多剩 +23/+43 能量、多吃 +19/+35 餐　提交（本轮 2/2）
