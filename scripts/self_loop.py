@@ -235,11 +235,26 @@ def adopt(out, args, result_path, dry=False):
     return changed, os.path.basename(v11_path)
 
 
+FREE_PARAMS = {"value": 0, "cells": 0, "safe": 0, "rate": 0, "rate_rt": 0,
+               "nearest:0.1": 1, "nearest:0.25": 1, "farthest:0.1": 1}
+ORDER = [label(p, m) for _n, p, m in ARMS]
+
+
+def pick_winner(summary, mode):
+    """docs/612: the loop's brain.  `survival` reads the outcome; `acquisition`
+    reads a conserved count (meals per 100 steps) and never looks at survival.
+    Ties break towards fewer fitted parameters, then grammar order."""
+    key = "survival" if mode == "survival" else "meals_per_100"
+    return sorted(summary,
+                  key=lambda k: (-summary[k][key], FREE_PARAMS.get(k, 1), ORDER.index(k)))[0]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--train", type=int, required=True)
     ap.add_argument("--val", type=int, required=True)
     ap.add_argument("--families", default=",".join(FAMILIES))
+    ap.add_argument("--select", choices=("survival", "acquisition"), default="survival")
     args = ap.parse_args()
     families = [f for f in args.families.split(",") if f]
     t0 = time.time()
@@ -248,6 +263,7 @@ def main() -> int:
            "train_band": args.train, "val_band": args.val,
            "blocks": BLOCKS, "seeds": SEEDS, "t_crit": T_CRIT,
            "grammar": [label(p, m) for _n, p, m in ARMS],
+           "select": args.select,
            "families": {}, "revert": [], "written": None}
     path = os.path.join(ROOT, "results", "selfloop_v1_%s.json" % stamp)
 
@@ -260,11 +276,27 @@ def main() -> int:
             tr = evaluate_band(pool, family, args.train)
             va = evaluate_band(pool, family, args.val)
             sum_tr, sum_va = band_summary(tr), band_summary(va)
-            winner = max(sum_tr, key=lambda k: sum_tr[k]["survival"])
+            winner = pick_winner(sum_tr, args.select)
+            win_struct = pick_winner(sum_tr, "acquisition")
+            win_outcome = pick_winner(sum_tr, "survival")
+            best_val = pick_winner(sum_va, "survival")
             g1 = gate(deltas(va, winner, "value"))
             table = TABLE.get(family)
             entry = {"winner": winner, "train": sum_tr, "val": sum_va,
-                     "winner_vs_value": g1}
+                     "winner_vs_value": g1,
+                     "selection": {"structural": win_struct, "outcome": win_outcome,
+                                   "val_best": best_val,
+                                   "same_arm": bool(win_struct == win_outcome)},
+                     "struct_vs_val_best": stats(deltas(va, win_struct, best_val)),
+                     "struct_vs_value": stats(deltas(va, win_struct, "value")),
+                     "outcome_vs_value": stats(deltas(va, win_outcome, "value"))}
+            entry["P1_pass"] = bool(
+                entry["struct_vs_val_best"]["ci95"][0]
+                >= -max(entry["struct_vs_val_best"]["mde"], 1e-9))
+            sv = entry["struct_vs_value"]
+            entry["P2_pass"] = bool(sv["ci95"][0] > 0 and sv["mean"] >= sv["mde"])
+            if table:
+                entry["struct_vs_table"] = stats(deltas(va, win_struct, table))
             if table:
                 entry["table_arm"] = table
                 entry["winner_vs_table"] = stats(deltas(va, winner, table))
