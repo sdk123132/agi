@@ -90,6 +90,7 @@ class CuriosityAgent:
                  frontier_value_w: tuple | None = None,
                  commit_steps: int = 0,
                  tie_mode: str = "off",
+                 meal_prior: float | None = None,
                  price_scale: float = 1.0,
                  self_predict_hook=None, follow_self_pred: bool = False,
                  couple_bonus: float = 0.0,
@@ -152,7 +153,7 @@ class CuriosityAgent:
         self.stride = config.max_move_distance
         self.inter = config.interaction_radius
         self.step_cost = config.passive_energy_cost + config.move_energy_cost
-        self.meal = config.forage_energy_gain
+        self.meal = config.forage_energy_gain if meal_prior is None else float(meal_prior)
         self.sensor_r = config.sensor_radius
         # docs/136: when set, the radius used to RECORD what has been observed is
         # pinned to this body value (a body channel, not a planning belief).
