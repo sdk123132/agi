@@ -101,7 +101,16 @@ def stat(d):
 
 
 def main() -> int:
-    out_path = os.path.join(ROOT, "results", "axisA_earlymeal_20261118.json")
+    global BAND, THRESH, BLOCKS
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--band", type=int, default=BAND)
+    ap.add_argument("--thresh", type=float, default=THRESH)
+    ap.add_argument("--blocks", type=int, default=BLOCKS)
+    ap.add_argument("--out", default="axisA_earlymeal_20261118.json")
+    args = ap.parse_args()
+    BAND, THRESH, BLOCKS = int(args.band), float(args.thresh), int(args.blocks)
+    out_path = os.path.join(ROOT, "results", args.out)
     if os.path.exists(out_path):
         print("REFUSING to overwrite", out_path)
         return 2
