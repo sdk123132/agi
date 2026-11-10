@@ -1,0 +1,77 @@
+{
+ "proposal_id": "selfloop_chain_v1_20261119",
+ "line": "rsi",
+ "registry": "docs/712",
+ "kind": "causal_chain_claim_specific_to_effect_world",
+ "chains": {
+  "cov": {
+   "W1": {
+    "A": {
+     "delta": {
+      "n": 48,
+      "mean": 6.987,
+      "sd": 17.1125,
+      "ci95": [
+       2.0199,
+       11.9541
+      ],
+      "mde": 4.9671,
+      "positive": 30,
+      "negative": 18
+     },
+     "sign_p": 0.1114,
+     "null_p95": 5.0523,
+     "blocks": 48,
+     "pass": true
+    },
+    "B": {
+     "fit": {
+      "slope": -0.001792,
+      "se": 0.000726,
+      "ci95": [
+       -0.003215,
+       -0.000369
+      ],
+      "n": 387
+     },
+     "pass": true
+    }
+   },
+   "W2": {
+    "A": {
+     "delta": {
+      "n": 48,
+      "mean": 0.8403,
+      "sd": 15.645,
+      "ci95": [
+       -3.7009,
+       5.3814
+      ],
+      "mde": 4.5412,
+      "positive": 26,
+      "negative": 22
+     },
+     "sign_p": 0.6655,
+     "null_p95": 4.3463,
+     "blocks": 48,
+     "pass": false
+    },
+    "B": {
+     "fit": {
+      "slope": -0.000443,
+      "se": 0.000434,
+      "ci95": [
+       -0.001294,
+       0.000407
+      ],
+      "n": 291
+     },
+     "pass": false
+    }
+   },
+   "verdict": "chain_supported",
+   "break_at": null
+  }
+ },
+ "status": "proposal_only_policy_untouched"
+}

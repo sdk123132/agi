@@ -1,0 +1,8 @@
+{
+ "withdrawal_of": "chain_v1_20261119.json",
+ "line": "rsi",
+ "registry": "docs/713",
+ "status": "withdrawn",
+ "policy_untouched": true,
+ "reason": "every chain is either non-discriminating across worlds or direction-inconsistent: the parent-to-child and child-to-outcome links multiply to the opposite of the measured gain"
+}
