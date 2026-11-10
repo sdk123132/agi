@@ -1,0 +1,19 @@
+{
+ "withdrawal_of": "causal_chain_20261119.json",
+ "line": "rsi",
+ "registry": "docs/711",
+ "status": "withdrawn",
+ "policy_untouched": true,
+ "reason_short": "the child-to-outcome link survives block fixed effects but is still confounded",
+ "reason_long": [
+  "coverage and dist are accumulated over a life, so a life that lives longer accumulates more of both: the slope is partly longer life -> more accumulated child, i.e. reverse causation in time",
+  "first_meal_step is forward in time, but a life that spawns near a resource eats early and also survives longer, so spawn luck confounds it",
+  "block fixed effects remove block difficulty only; neither of the two confounds above is a block-level quantity, so the fixed-effect pass is not evidence of a causal link"
+ ],
+ "what_would_make_it_testable": [
+  "anchor each child at a fixed early step (for example step 200) so it cannot accumulate over the outcome window",
+  "add spawn distance to the nearest resource as a pre-treatment covariate, measured before any action",
+  "require the parent-to-child link to hold at that anchor, not just over the whole life"
+ ],
+ "do_not_infer": "a withdrawn proposal is not a refutation of the pick effect; it says this chain test cannot carry the claim"
+}
