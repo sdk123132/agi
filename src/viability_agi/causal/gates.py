@@ -84,8 +84,33 @@ def _ols2(xs, ss, ys) -> dict:
             "ci95": [round(b1 - t * se, 6), round(b1 + t * se, 6)], "n": n}
 
 
+def _wls2(xs, ss, ys, ws) -> dict:
+    """Weighted least squares for y ~ x + s on centred data."""
+    n = len(xs)
+    sxx = sum(w * x * x for x, w in zip(xs, ws))
+    sss = sum(w * s * s for s, w in zip(ss, ws))
+    sxs = sum(w * x * s for x, s, w in zip(xs, ss, ws))
+    sxy = sum(w * x * y for x, y, w in zip(xs, ys, ws))
+    ssy = sum(w * s * y for s, y, w in zip(ss, ys, ws))
+    det = sxx * sss - sxs * sxs
+    if abs(det) < 1e-12:
+        return {"slope": None, "ci95": [None, None], "n": n}
+    b1 = (sxy * sss - ssy * sxs) / det
+    b2 = (ssy * sxx - sxy * sxs) / det
+    rss = sum(w * (y - b1 * x - b2 * s) ** 2 for x, s, y, w in zip(xs, ss, ys, ws))
+    dof = n - 3
+    if dof <= 0:
+        return {"slope": round(b1, 6), "ci95": [None, None], "n": n}
+    s2 = rss / dof
+    se = math.sqrt(max(s2 * sss / det, 0.0))
+    t = 1.96 if n > 200 else T_48
+    return {"slope": round(b1, 6), "se": round(se, 6),
+            "ci95": [round(b1 - t * se, 6), round(b1 + t * se, 6)], "n": n}
+
+
 def controlled_slope(records: Iterable, world: str, variable: str, anchor: int,
-                     outcome: str = "alive", control: str = "spawn_d") -> dict:
+                     outcome: str = "alive", control: str = "spawn_d",
+                     weights: dict[str, float] | None = None) -> dict:
     """Slope of outcome on an early-anchored mediator, with block and arm means removed.
 
     Removing (arm, block) means takes out both the treatment effect and block difficulty;
@@ -106,23 +131,28 @@ def controlled_slope(records: Iterable, world: str, variable: str, anchor: int,
         if y is None:
             continue
         buckets.setdefault((r.arm, r.block), []).append((float(v), float(c), float(y)))
-    xs, ss, ys = [], [], []
+    xs, ss, ys, ws = [], [], [], []
     used = 0
-    for _, trio in buckets.items():
+    for (arm, _b), trio in buckets.items():
         if len(trio) < 2:
             continue
         if all(t[2] == trio[0][2] for t in trio):
             continue          # no outcome variation inside the cell: contributes nothing
+        w = (weights or {}).get(arm, 1.0)
         mx = mean([t[0] for t in trio])
         ms = mean([t[1] for t in trio])
         my = mean([t[2] for t in trio])
         xs += [t[0] - mx for t in trio]
         ss += [t[1] - ms for t in trio]
         ys += [t[2] - my for t in trio]
+        ws += [w] * len(trio)
         used += len(trio)
     if used <= 10:
         return {"slope": None, "ci95": [None, None], "n": used}
-    return _ols2(xs, ss, ys)
+    ess = (sum(ws) ** 2) / sum(w * w for w in ws) if ws else 0.0
+    fit = _wls2(xs, ss, ys, ws) if weights else _ols2(xs, ss, ys)
+    fit["ess"] = round(ess, 1)
+    return fit
 
 
 def biological_sign_ok(slope: float | None, expected_sign: int) -> bool:

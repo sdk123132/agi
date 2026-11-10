@@ -40,6 +40,25 @@ class MediatorSpec:
 # a life and the mediator cannot accumulate because the outcome took a long time.
 MEDIATORS: tuple[MediatorSpec, ...] = (
     MediatorSpec(
+        name="early_reserve",
+        variable="energy",
+        anchor=20,
+        quantity="stored energy at step 20",
+        rationale="step 20 is the only anchor both arms reach in full, so a link measured "
+                  "there carries no truncation selection; if the effect is a matter of "
+                  "starting well, it has to show up this early",
+        expected_sign_to_survival=+1,
+    ),
+    MediatorSpec(
+        name="early_intake",
+        variable="meals",
+        anchor=20,
+        quantity="meals eaten by step 20",
+        rationale="same argument as early_reserve: a fully observed window, so an intake "
+                  "link there cannot be a survivor artefact",
+        expected_sign_to_survival=+1,
+    ),
+    MediatorSpec(
         name="reserve",
         variable="energy",
         anchor=60,

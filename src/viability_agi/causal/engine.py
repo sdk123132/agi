@@ -31,7 +31,9 @@ from .schema import Chain, validate_chain
 
 
 class ChainEngine:
-    SELECTION_GAP = 0.05
+    SELECTION_GAP = 0.15      # docs/722: hard block only past this gap
+    FLAG_GAP = 0.05           # docs/722: between the two, report but still adjudicate
+    WEIGHT_CAP = 5.0
 
     def __init__(self, arms: Sequence[str] = ("base", "cand"), perm: int = 1000,
                  intervention: str = "policy"):
@@ -85,7 +87,14 @@ class ChainEngine:
         return {"coverage": {k: round(v, 4) for k, v in cov.items()},
                 "gap": round(gap, 4),
                 "limit": self.SELECTION_GAP,
-                "pass": bool(gap <= self.SELECTION_GAP)}
+                "flag_limit": self.FLAG_GAP,
+                "pass": bool(gap <= self.SELECTION_GAP),
+                "flag": bool(gap > self.FLAG_GAP)}
+
+    def _ipw(self, records, world: str, anchor: int) -> dict[str, float]:
+        cov = self._anchor_coverage(records, world, anchor)
+        return {a: min(self.WEIGHT_CAP, 1.0 / p) if p > 0 else self.WEIGHT_CAP
+                for a, p in cov.items()}
 
     def _world_summary(self, records, world: str, outcome: str = "alive") -> dict:
         base, cand = self.arms
@@ -118,9 +127,11 @@ class ChainEngine:
         a_pass = bool(excludes_zero(a_stat["ci95"]) and
                       (a_stat["mean"] is not None and abs(a_stat["mean"]) > p95))
 
-        # B: controlled, early-anchored slope
+        # B: controlled, early-anchored slope, weighted by the inverse probability of
+        # reaching the anchor (docs/722)
+        w_eff = self._ipw(records, w_effect, spec.anchor)
         b_stat = controlled_slope(records, w_effect, spec.variable, spec.anchor,
-                                  outcome=outcome)
+                                  outcome=outcome, weights=w_eff)
         b_pass = excludes_zero(b_stat["ci95"])
 
         # C: biological sign
@@ -135,7 +146,8 @@ class ChainEngine:
                                                spec.anchor),
                              self._block_means(records, w_null, base, spec.variable,
                                                spec.anchor))
-        b2 = controlled_slope(records, w_null, spec.variable, spec.anchor, outcome=outcome)
+        b2 = controlled_slope(records, w_null, spec.variable, spec.anchor, outcome=outcome,
+                              weights=self._ipw(records, w_null, spec.anchor))
         a2_pass = excludes_zero(a2["ci95"])
         b2_pass = excludes_zero(b2["ci95"])
         e_ok = not (a2_pass and b2_pass)
@@ -165,7 +177,8 @@ class ChainEngine:
             "mediator": spec.as_dict(),
             "chain": chain.as_dict(),
             "A_parent_to_child": {"contrast": a_stat, "null_p95": p95, "pass": a_pass},
-            "B_child_to_outcome": {"fit": b_stat, "pass": b_pass},
+            "B_child_to_outcome": {"fit": b_stat, "pass": b_pass,
+                                   "ipw_weights": {k: round(v, 3) for k, v in w_eff.items()}},
             "C_biological_sign": {"expected": spec.expected_sign_to_survival,
                                   "fitted": b_stat["slope"], "pass": c_ok},
             "D_direction": d_stat,
