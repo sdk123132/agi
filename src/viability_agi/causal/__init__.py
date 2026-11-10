@@ -20,6 +20,7 @@ from .gates import (
 )
 from .ledger import EvidenceLedger
 from .schema import Chain, Edge, LifeRecord, validate_chain
+from .scm import LinearGaussianSCM
 
 __all__ = [
     "MEDIATORS",
@@ -34,6 +35,7 @@ __all__ = [
     "random_effects",
     "sign_consistency",
     "EvidenceLedger",
+    "LinearGaussianSCM",
     "Chain",
     "Edge",
     "LifeRecord",
