@@ -19,22 +19,28 @@ import numpy as np
 @dataclass
 class WeightedSCM:
     coef: dict[str, np.ndarray] = field(default_factory=dict)
+    interactions: bool = True
 
-    @staticmethod
-    def _design(node: str, d: dict[str, np.ndarray], a: np.ndarray | None = None,
+    def _design(self, node: str, d: dict[str, np.ndarray], a: np.ndarray | None = None,
                 over: dict[str, np.ndarray] | None = None) -> np.ndarray:
         A = d["A"] if a is None else a
         S = d["S"]
         get = (lambda k: over[k] if over and k in over else d[k])
         if node == "E20":
-            return np.column_stack([np.ones_like(A), A, S, A * S])
+            cols = [np.ones_like(A), A, S]
+            if self.interactions:
+                cols.append(A * S)
+            return np.column_stack(cols)
         if node == "M20":
             return np.column_stack([np.ones_like(A), A, S, get("E20")])
         if node == "C20":
             return np.column_stack([np.ones_like(A), A, S, get("E20")])
         if node == "Y":
             E, M, C = get("E20"), get("M20"), get("C20")
-            return np.column_stack([np.ones_like(A), A, S, E, M, C, A * E, A * S])
+            cols = [np.ones_like(A), A, S, E, M, C]
+            if self.interactions:
+                cols.extend([A * E, A * S])
+            return np.column_stack(cols)
         raise KeyError(node)
 
     @staticmethod
