@@ -1,0 +1,64 @@
+{
+ "proposal_id": "selfloop_chain_replicated_20261120",
+ "line": "rsi",
+ "registry": "docs/736",
+ "kind": "causal_chain_replicated_across_two_band_pairs",
+ "chains": {
+  "early_reserve": {
+   "gates": {
+    "A": true,
+    "B": true,
+    "C": true,
+    "D": true,
+    "E2": true,
+    "F": true
+   },
+   "all_gates": true,
+   "a_new": 6.534288,
+   "ci_new": [
+    2.799519,
+    10.269058
+   ],
+   "se_new": 1.4527,
+   "a_old": 5.610119,
+   "ci_old": [
+    3.711536,
+    7.508702
+   ],
+   "se_old": 0.7385,
+   "abs_diff": 0.9242,
+   "consistency_band": 3.2592,
+   "consistent": true,
+   "replicated": true
+  },
+  "early_intake": {
+   "gates": {
+    "A": true,
+    "B": true,
+    "C": true,
+    "D": true,
+    "E2": true,
+    "F": true
+   },
+   "all_gates": true,
+   "a_new": 0.334201,
+   "ci_new": [
+    0.044757,
+    0.623646
+   ],
+   "se_new": 0.1126,
+   "a_old": 0.262525,
+   "ci_old": [
+    0.013609,
+    0.511441
+   ],
+   "se_old": 0.0968,
+   "abs_diff": 0.0717,
+   "consistency_band": 0.297,
+   "consistent": true,
+   "replicated": true
+  }
+ },
+ "status": "proposal_only_policy_untouched",
+ "note": "replication means stability across bands, not an independent replication by other researchers, and not a mediation effect"
+}
