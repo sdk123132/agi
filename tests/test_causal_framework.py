@@ -147,3 +147,26 @@ def test_ledger_detects_tampering(tmp_path):
     open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
     res = EvidenceLedger.verify(path)
     assert not res["ok"] and "line 1" in res["reason"]
+
+
+def test_selection_gate_blocks_uneven_truncation():
+    """If one arm loses far more lives before the anchor, the chain must not be certified."""
+    recs = []
+    for b in range(24):
+        for s in range(8):
+            # base: everyone reaches the anchor and survives half the time
+            recs.append(LifeRecord(world="W1", family="f", arm="base", block=b, seed=s,
+                                   alive=1 if s % 2 == 0 else 0, spawn_d=1.0, energy0=60.0,
+                                   states={180: {"energy": 40.0 + s, "e_min": 30.0}}))
+            # cand: only the first two seeds reach the anchor -> 75% truncation
+            states = {180: {"energy": 50.0 + s, "e_min": 40.0}} if s < 2 else {}
+            recs.append(LifeRecord(world="W1", family="f", arm="cand", block=b, seed=s,
+                                   alive=1 if s % 2 == 0 else 0, spawn_d=1.0, energy0=60.0,
+                                   states=states))
+    recs_w2 = [_ for _ in recs]
+    eng = ChainEngine(perm=50)
+    spec = [m for m in MEDIATORS if m.name == "late_reserve"][0]
+    ev = eng.evaluate_mediator(recs_w2, spec, "W1", "W1")
+    assert ev["F_selection"]["gap"] > 0.05
+    assert ev["verdict"] == "selection_warning"
+    assert ev["break_at"] == "selection_gate"

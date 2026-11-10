@@ -94,6 +94,39 @@ MEDIATORS: tuple[MediatorSpec, ...] = (
                   "must lower survival",
         expected_sign_to_survival=-1,
     ),
+    # docs/718: the first round left reserve and risk indistinguishable at step 60, so two
+    # late anchors enter.  They are conditional statements about lives that reach step 180,
+    # and the engine now carries a selection gate so that a truncation gap cannot be read as
+    # a mechanism.
+    MediatorSpec(
+        name="late_reserve",
+        variable="energy",
+        anchor=180,
+        quantity="stored energy at step 180",
+        rationale="if the effect is a matter of arriving at the late window with a buffer "
+                  "rather than of early foraging, the reserve at 180 is where the two arms "
+                  "should separate",
+        expected_sign_to_survival=+1,
+    ),
+    MediatorSpec(
+        name="late_stress",
+        variable="e_min",
+        anchor=180,
+        quantity="lowest energy reached before step 180",
+        rationale="stress accumulated up to the late window summarises every near-miss on "
+                  "the boundary so far",
+        expected_sign_to_survival=+1,
+    ),
+    MediatorSpec(
+        name="turning",
+        variable="turning",
+        anchor=180,
+        quantity="direction reversals by step 180",
+        rationale="reversals are a crude proxy for re-planning; the biological prior is "
+                  "deliberately left agnostic because a reversal can be either a correction "
+                  "or a thrash",
+        expected_sign_to_survival=0,
+    ),
 )
 
 

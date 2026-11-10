@@ -31,6 +31,8 @@ from .schema import Chain, validate_chain
 
 
 class ChainEngine:
+    SELECTION_GAP = 0.05
+
     def __init__(self, arms: Sequence[str] = ("base", "cand"), perm: int = 1000,
                  intervention: str = "policy"):
         self.arms = tuple(arms)
@@ -63,6 +65,27 @@ class ChainEngine:
                 continue
             per.setdefault(r.block, []).append(float(y))
         return {b: mean(v) for b, v in per.items()}
+
+    @staticmethod
+    def _anchor_coverage(records: Iterable, world: str, anchor: int) -> dict[str, float]:
+        totals: dict[str, int] = {}
+        have: dict[str, int] = {}
+        for r in records:
+            if r.world != world:
+                continue
+            totals[r.arm] = totals.get(r.arm, 0) + 1
+            if r.value("energy", anchor) is not None or r.value("e_min", anchor) is not None:
+                have[r.arm] = have.get(r.arm, 0) + 1
+        return {a: (have.get(a, 0) / totals[a] if totals.get(a) else 0.0) for a in totals}
+
+    def _selection_gap(self, records, world: str, anchor: int) -> dict:
+        cov = self._anchor_coverage(records, world, anchor)
+        base, cand = self.arms
+        gap = abs(cov.get(cand, 0.0) - cov.get(base, 0.0))
+        return {"coverage": {k: round(v, 4) for k, v in cov.items()},
+                "gap": round(gap, 4),
+                "limit": self.SELECTION_GAP,
+                "pass": bool(gap <= self.SELECTION_GAP)}
 
     def _world_summary(self, records, world: str, outcome: str = "alive") -> dict:
         base, cand = self.arms
@@ -117,7 +140,11 @@ class ChainEngine:
         b2_pass = excludes_zero(b2["ci95"])
         e_ok = not (a2_pass and b2_pass)
 
-        if not a_pass:
+        sel = self._selection_gap(records, w_effect, spec.anchor)
+
+        if not sel["pass"]:
+            verdict, break_at = "selection_warning", "selection_gate"
+        elif not a_pass:
             verdict, break_at = "no_effect_to_trace", "parent_to_child"
         elif not b_pass:
             verdict, break_at = "broken_at_child_to_outcome", "child_to_outcome"
@@ -144,6 +171,7 @@ class ChainEngine:
             "D_direction": d_stat,
             "E_specificity": {"in_null_world": {"A": a2, "B": b2},
                               "A_pass": a2_pass, "B_pass": b2_pass, "pass": e_ok},
+            "F_selection": sel,
             "verdict": verdict,
             "break_at": break_at,
         }
