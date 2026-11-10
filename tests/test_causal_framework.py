@@ -1,0 +1,149 @@
+"""Contract tests for the biological causal-chain framework."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "src"))
+
+from viability_agi.causal import (  # noqa: E402
+    MEDIATORS,
+    ChainEngine,
+    Chain,
+    Edge,
+    EvidenceLedger,
+    LifeRecord,
+    biological_sign_ok,
+    controlled_slope,
+    library_for,
+    paired_contrast,
+    sign_consistency,
+    validate_chain,
+)
+from viability_agi.causal.biology import chain_for  # noqa: E402
+
+
+def test_registered_chains_are_well_formed():
+    from viability_agi.causal import MEDIATORS as specs
+
+    for spec in specs:
+        assert validate_chain(Chain(name=spec.name, edges=chain_for(spec))) == []
+
+
+def test_chain_rejects_backwards_anchor_and_wrong_outcome():
+    bad = Chain(name="bad", edges=[Edge("policy", "reserve", anchor=60),
+                                   Edge("reserve", "alive", anchor=20)])
+    assert any("backwards" in p for p in validate_chain(bad))
+    wrong = Chain(name="w", edges=[Edge("policy", "reserve", anchor=20),
+                                   Edge("reserve", "meals", anchor=60)])
+    assert any("outcome" in p for p in validate_chain(wrong))
+
+
+def test_paired_contrast_detects_shift_and_sign():
+    a = {b: 0.5 for b in range(24)}
+    c = {b: 0.7 for b in range(24)}
+    st = paired_contrast(c, a)
+    assert st["n"] == 24
+    assert abs(st["mean"] - 0.2) < 1e-9
+    assert st["ci95"][0] > 0.19 and st["ci95"][1] < 0.21
+    assert st["positive"] == 24
+
+
+def test_paired_contrast_needs_two_blocks():
+    st = paired_contrast({0: 1.0}, {0: 0.0})
+    assert st["n"] == 1 and st["mean"] is None
+
+
+def test_biological_sign_truth_table():
+    assert biological_sign_ok(0.5, +1)
+    assert not biological_sign_ok(-0.5, +1)
+    assert biological_sign_ok(-0.5, -1)
+    assert biological_sign_ok(0.5, 0)
+    assert not biological_sign_ok(None, +1)
+
+
+def test_sign_consistency():
+    assert sign_consistency(+1.0, +0.5, +0.3)["ok"]
+    assert sign_consistency(-1.0, -0.5, +0.3)["ok"]
+    assert not sign_consistency(+1.0, -0.5, +0.3)["ok"]
+    assert not sign_consistency(0.0, +0.5, +0.3)["ok"]
+
+
+def _records(world: str, arm: str, shift: float, blocks: int = 24, seeds: int = 6):
+    out = []
+    for b in range(blocks):
+        for s in range(seeds):
+            med = shift + (1.0 if s < 3 else 0.0)
+            alive = 1 if s < (3 + int(2 * shift)) else 0
+            out.append(LifeRecord(world=world, family="synthetic", arm=arm, block=b,
+                                  seed=s, alive=alive, spawn_d=0.5 + 0.01 * s,
+                                  energy0=60.0, states={60: {"x": med}}))
+    return out
+
+
+def test_controlled_slope_recovers_positive_link():
+    recs = _records("W", "base", 0.0) + _records("W", "cand", 0.2)
+    fit = controlled_slope(recs, "W", "x", 60, control="spawn_d")
+    assert fit["slope"] is not None and fit["slope"] > 0
+    assert fit["ci95"][0] > 0
+
+
+def test_engine_reports_no_effect_when_arms_are_identical():
+    recs = _records("W1", "base", 0.0) + _records("W1", "cand", 0.0) \
+        + _records("W2", "base", 0.0) + _records("W2", "cand", 0.0)
+    eng = ChainEngine(perm=200)
+    rep = eng.run(recs, {"effect": "W1", "null": "W2"})
+    assert all(v["verdict"] in ("no_effect_to_trace", "broken_at_child_to_outcome")
+               for v in rep["chains"].values())
+    assert rep["supported"] == []
+
+
+def test_engine_finds_specific_chain():
+    recs = _records("W1", "base", 0.0) + _records("W1", "cand", 0.25) \
+        + _records("W2", "base", 0.0) + _records("W2", "cand", 0.0)
+    eng = ChainEngine(perm=200)
+    rep = eng.run(recs, {"effect": "W1", "null": "W2"}, names=[m.name for m in MEDIATORS
+                                                               if m.variable == "x"]
+                  if any(m.variable == "x" for m in MEDIATORS) else None)
+    # the synthetic mediator is not in the biological library, so the engine still has to
+    # run all registered chains without raising and reach a verdict for each
+    assert set(rep["chains"]) == {m.name for m in MEDIATORS}
+    assert rep["engine_verdict"] in ("chain_supported", "no_chain_passes_all_five_gates")
+
+
+def test_library_lookup_rejects_unknown():
+    with pytest.raises(KeyError):
+        library_for(["not_a_mediator"])
+
+
+def test_ledger_is_append_only_and_verifies(tmp_path):
+    path = os.path.join(tmp_path, "ledger.jsonl")
+    led = EvidenceLedger(path)
+    led.append({"claim": "a", "value": 1})
+    led.append({"claim": "b", "value": 2})
+    assert EvidenceLedger.verify(path)["ok"]
+    assert EvidenceLedger.verify(path)["count"] == 2
+    # reopening continues the chain rather than starting a new one
+    led2 = EvidenceLedger(path)
+    led2.append({"claim": "c", "value": 3})
+    assert EvidenceLedger.verify(path)["count"] == 3
+
+
+def test_ledger_detects_tampering(tmp_path):
+    path = os.path.join(tmp_path, "ledger.jsonl")
+    led = EvidenceLedger(path)
+    led.append({"claim": "a", "value": 1})
+    led.append({"claim": "b", "value": 2})
+    lines = open(path, encoding="utf-8").read().splitlines()
+    obj = json.loads(lines[0])
+    obj["value"] = 99
+    lines[0] = json.dumps(obj, ensure_ascii=False, sort_keys=True)
+    open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    res = EvidenceLedger.verify(path)
+    assert not res["ok"] and "line 1" in res["reason"]

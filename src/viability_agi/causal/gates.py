@@ -1,0 +1,151 @@
+"""The five gates.  Pure functions, no I/O, so they can be unit-tested on synthetic data.
+
+1. ``paired_contrast``  - block-paired difference between two arms, with interval and sign test
+2. ``permutation_p95``  - label-randomisation threshold for the same difference
+3. ``controlled_slope`` - child-to-outcome slope with block, arm and physiological controls
+4. ``biological_sign_ok`` - does the fitted link agree with the physiological prior
+5. ``sign_consistency``  - do the two links multiply out to the sign of the measured effect
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from typing import Iterable, Sequence
+
+T_48 = 2.011
+T_SMALL = 2.069
+
+
+def mean(xs: Sequence[float]) -> float:
+    return sum(xs) / len(xs)
+
+
+def paired_contrast(a: dict[int, float], b: dict[int, float]) -> dict:
+    """a and b are block -> mean; only blocks present in both are used."""
+    shared = sorted(set(a) & set(b))
+    d = [a[k] - b[k] for k in shared]
+    n = len(d)
+    if n < 2:
+        return {"n": n, "mean": None, "ci95": [None, None], "mde": None,
+                "positive": 0, "negative": 0, "sign_p": None}
+    m = mean(d)
+    sd = (sum((x - m) ** 2 for x in d) / (n - 1)) ** 0.5
+    se = sd / n ** 0.5
+    t = T_48 if n <= 48 else 1.98
+    nz = [x for x in d if x != 0]
+    p = 1.0
+    if nz:
+        k = sum(1 for x in nz if x > 0)
+        nn = len(nz)
+        tail = sum(math.comb(nn, i) for i in range(0, min(k, nn - k) + 1)) / 2 ** nn
+        p = min(1.0, 2 * tail)
+    return {"n": n, "mean": round(m, 6), "sd": round(sd, 6),
+            "ci95": [round(m - t * se, 6), round(m + t * se, 6)],
+            "mde": round(t * se, 6),
+            "positive": sum(1 for x in d if x > 0),
+            "negative": sum(1 for x in d if x < 0),
+            "sign_p": round(p, 4)}
+
+
+def permutation_p95(deltas: Sequence[float], n: int = 1000, seed: int = 0) -> float:
+    """Random sign flips of a paired difference; returns the 95th percentile of |mean|."""
+    if not deltas:
+        return 0.0
+    rng = random.Random(seed)
+    null = []
+    for _ in range(n):
+        acc = sum(x if rng.random() < 0.5 else -x for x in deltas) / len(deltas)
+        null.append(abs(acc))
+    null.sort()
+    return round(null[max(0, int(0.95 * len(null)) - 1)], 6)
+
+
+def _ols2(xs, ss, ys) -> dict:
+    n = len(xs)
+    sxx = sum(x * x for x in xs)
+    sss = sum(s * s for s in ss)
+    sxs = sum(x * s for x, s in zip(xs, ss))
+    sxy = sum(x * y for x, y in zip(xs, ys))
+    ssy = sum(s * y for s, y in zip(ss, ys))
+    det = sxx * sss - sxs * sxs
+    if abs(det) < 1e-12:
+        return {"slope": None, "ci95": [None, None], "n": n}
+    b1 = (sxy * sss - ssy * sxs) / det
+    b2 = (ssy * sxx - sxy * sxs) / det
+    rss = sum((y - b1 * x - b2 * s) ** 2 for x, s, y in zip(xs, ss, ys))
+    dof = n - 3
+    if dof <= 0:
+        return {"slope": round(b1, 6), "ci95": [None, None], "n": n}
+    s2 = rss / dof
+    se = math.sqrt(max(s2 * sss / det, 0.0))
+    t = 1.96 if n > 200 else T_48
+    return {"slope": round(b1, 6), "se": round(se, 6),
+            "ci95": [round(b1 - t * se, 6), round(b1 + t * se, 6)], "n": n}
+
+
+def controlled_slope(records: Iterable, world: str, variable: str, anchor: int,
+                     outcome: str = "alive", control: str = "spawn_d") -> dict:
+    """Slope of outcome on an early-anchored mediator, with block and arm means removed.
+
+    Removing (arm, block) means takes out both the treatment effect and block difficulty;
+    the remaining variation is life-to-life inside the same cell, and the spawn distance is
+    added as a second regressor so spawn luck cannot masquerade as a mechanism.
+    """
+    buckets: dict[tuple[str, int], list[tuple[float, float, float]]] = {}
+    for r in records:
+        if r.world != world:
+            continue
+        v = r.value(variable, anchor)
+        if v is None:
+            continue
+        c = getattr(r, control, None)
+        if c is None:
+            continue
+        y = getattr(r, outcome, None)
+        if y is None:
+            continue
+        buckets.setdefault((r.arm, r.block), []).append((float(v), float(c), float(y)))
+    xs, ss, ys = [], [], []
+    used = 0
+    for _, trio in buckets.items():
+        if len(trio) < 2:
+            continue
+        if all(t[2] == trio[0][2] for t in trio):
+            continue          # no outcome variation inside the cell: contributes nothing
+        mx = mean([t[0] for t in trio])
+        ms = mean([t[1] for t in trio])
+        my = mean([t[2] for t in trio])
+        xs += [t[0] - mx for t in trio]
+        ss += [t[1] - ms for t in trio]
+        ys += [t[2] - my for t in trio]
+        used += len(trio)
+    if used <= 10:
+        return {"slope": None, "ci95": [None, None], "n": used}
+    return _ols2(xs, ss, ys)
+
+
+def biological_sign_ok(slope: float | None, expected_sign: int) -> bool:
+    if slope is None:
+        return False
+    if expected_sign == 0:
+        return True
+    return (slope > 0) == (expected_sign > 0)
+
+
+def sign_consistency(a_mean: float | None, b_slope: float | None,
+                     total_mean: float | None) -> dict:
+    def s(x):
+        if x is None or abs(x) < 1e-12:
+            return 0
+        return 1 if x > 0 else -1
+
+    a, b, t = s(a_mean), s(b_slope), s(total_mean)
+    path = a * b
+    return {"a_sign": a, "b_sign": b, "path_sign": path, "total_sign": t,
+            "ok": bool(path != 0 and path == t)}
+
+
+def excludes_zero(ci: Sequence[float | None]) -> bool:
+    lo, hi = ci
+    return bool(lo is not None and hi is not None and (lo > 0 or hi < 0))

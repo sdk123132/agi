@@ -1,0 +1,176 @@
+"""The engine: turn a table of lives into verdicts about chains.
+
+Order of gates matters and is written down here so it cannot be reordered to taste:
+
+    A  parent -> child, paired across blocks          (does the intervention move it at all)
+    B  child -> outcome, controlled and early-anchored (does it predict survival)
+    C  biological sign                                 (does it point the way physiology says)
+    D  direction consistency                           (do the links multiply to the real gain)
+    E  specificity                                     (does it fail, as it should, in a world
+                                                        where the intervention does not help)
+
+The first gate that fails is the break point and is reported as such.  A chain only reaches
+"supported" by passing all five.
+"""
+
+from __future__ import annotations
+
+from typing import Iterable, Sequence
+
+from .biology import MediatorSpec, library_for
+from .gates import (
+    biological_sign_ok,
+    controlled_slope,
+    excludes_zero,
+    mean,
+    paired_contrast,
+    permutation_p95,
+    sign_consistency,
+)
+from .schema import Chain, validate_chain
+
+
+class ChainEngine:
+    def __init__(self, arms: Sequence[str] = ("base", "cand"), perm: int = 1000,
+                 intervention: str = "policy"):
+        self.arms = tuple(arms)
+        self.perm = perm
+        self.intervention = intervention
+
+    # -- helpers ---------------------------------------------------------
+    @staticmethod
+    def _block_means(records: Iterable, world: str, arm: str, variable: str,
+                     anchor: int) -> dict[int, float]:
+        per: dict[int, list[float]] = {}
+        for r in records:
+            if r.world != world or r.arm != arm:
+                continue
+            v = r.value(variable, anchor)
+            if v is None:
+                continue
+            per.setdefault(r.block, []).append(float(v))
+        return {b: mean(v) for b, v in per.items()}
+
+    @staticmethod
+    def _block_means_outcome(records: Iterable, world: str, arm: str,
+                             outcome: str) -> dict[int, float]:
+        per: dict[int, list[float]] = {}
+        for r in records:
+            if r.world != world or r.arm != arm:
+                continue
+            y = getattr(r, outcome, None)
+            if y is None:
+                continue
+            per.setdefault(r.block, []).append(float(y))
+        return {b: mean(v) for b, v in per.items()}
+
+    def _world_summary(self, records, world: str, outcome: str = "alive") -> dict:
+        base, cand = self.arms
+        alive = {}
+        for arm in self.arms:
+            vals = [float(getattr(r, outcome)) for r in records
+                    if r.world == world and r.arm == arm]
+            alive[arm] = round(mean(vals), 4) if vals else None
+        total = paired_contrast(
+            self._block_means_outcome(records, world, cand, outcome),
+            self._block_means_outcome(records, world, base, outcome),
+        )
+        excluded = {arm: sum(1 for r in records if r.world == world and r.arm == arm
+                             and not r.states) for arm in self.arms}
+        return {"family": None, "survival": alive, "total_effect": total,
+                "excluded_no_states": excluded}
+
+    # -- one mediator ----------------------------------------------------
+    def evaluate_mediator(self, records, spec: MediatorSpec, w_effect: str,
+                          w_null: str, outcome: str = "alive") -> dict:
+        base, cand = self.arms
+        a_means = self._block_means(records, w_effect, base, spec.variable, spec.anchor)
+        c_means = self._block_means(records, w_effect, cand, spec.variable, spec.anchor)
+
+        # A: paired difference, plus label randomisation on the block deltas
+        shared = sorted(set(a_means) & set(c_means))
+        deltas = [c_means[b] - a_means[b] for b in shared]
+        a_stat = paired_contrast(c_means, a_means)
+        p95 = permutation_p95(deltas, n=self.perm, seed=hash(spec.name) & 0xFFFF)
+        a_pass = bool(excludes_zero(a_stat["ci95"]) and
+                      (a_stat["mean"] is not None and abs(a_stat["mean"]) > p95))
+
+        # B: controlled, early-anchored slope
+        b_stat = controlled_slope(records, w_effect, spec.variable, spec.anchor,
+                                  outcome=outcome)
+        b_pass = excludes_zero(b_stat["ci95"])
+
+        # C: biological sign
+        c_ok = biological_sign_ok(b_stat["slope"], spec.expected_sign_to_survival)
+
+        # D: direction consistency against the measured total effect
+        total = self._world_summary(records, w_effect)["total_effect"]
+        d_stat = sign_consistency(a_stat["mean"], b_stat["slope"], total["mean"])
+
+        # E: specificity - the same chain in the world where the intervention does not help
+        a2 = paired_contrast(self._block_means(records, w_null, cand, spec.variable,
+                                               spec.anchor),
+                             self._block_means(records, w_null, base, spec.variable,
+                                               spec.anchor))
+        b2 = controlled_slope(records, w_null, spec.variable, spec.anchor, outcome=outcome)
+        a2_pass = excludes_zero(a2["ci95"])
+        b2_pass = excludes_zero(b2["ci95"])
+        e_ok = not (a2_pass and b2_pass)
+
+        if not a_pass:
+            verdict, break_at = "no_effect_to_trace", "parent_to_child"
+        elif not b_pass:
+            verdict, break_at = "broken_at_child_to_outcome", "child_to_outcome"
+        elif not c_ok:
+            verdict, break_at = "biological_sign_violation", "child_to_outcome_sign"
+        elif not d_stat["ok"]:
+            verdict, break_at = "direction_inconsistent", "sign_of_path"
+        elif not e_ok:
+            verdict, break_at = "non_discriminating", "specificity"
+        else:
+            verdict, break_at = "chain_supported", None
+
+        from .biology import chain_for
+
+        chain = Chain(name=spec.name, edges=chain_for(spec, self.intervention),
+                      outcome=outcome)
+        return {
+            "mediator": spec.as_dict(),
+            "chain": chain.as_dict(),
+            "A_parent_to_child": {"contrast": a_stat, "null_p95": p95, "pass": a_pass},
+            "B_child_to_outcome": {"fit": b_stat, "pass": b_pass},
+            "C_biological_sign": {"expected": spec.expected_sign_to_survival,
+                                  "fitted": b_stat["slope"], "pass": c_ok},
+            "D_direction": d_stat,
+            "E_specificity": {"in_null_world": {"A": a2, "B": b2},
+                              "A_pass": a2_pass, "B_pass": b2_pass, "pass": e_ok},
+            "verdict": verdict,
+            "break_at": break_at,
+        }
+
+    # -- all mediators ---------------------------------------------------
+    def run(self, records: Iterable, worlds: dict[str, str],
+            names: list[str] | None = None) -> dict:
+        records = list(records)
+        w_effect, w_null = worlds["effect"], worlds["null"]
+        out = {"worlds": {}, "chains": {}, "supported": []}
+        for tag, world in worlds.items():
+            s = self._world_summary(records, world)
+            s["family"] = None
+            out["worlds"][tag] = {"world": world, **s}
+        for spec in library_for(names):
+            ev = self.evaluate_mediator(records, spec, w_effect, w_null)
+            out["chains"][spec.name] = ev
+            if ev["verdict"] == "chain_supported":
+                out["supported"].append(spec.name)
+        out["engine_verdict"] = ("chain_supported" if out["supported"]
+                                 else "no_chain_passes_all_five_gates")
+        return out
+
+    @staticmethod
+    def validate(spec: MediatorSpec, horizon: int = 300) -> list[str]:
+        from .biology import chain_for
+
+        return validate_chain(Chain(name=spec.name,
+                                    edges=chain_for(spec),
+                                    horizon=horizon))

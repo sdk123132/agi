@@ -1,0 +1,118 @@
+"""The biological prior: what each mediator is, and which way physiology says it must point.
+
+This module is the part that makes the framework biological rather than statistical.  For
+each mediator we pre-register
+
+* what physiological quantity it stands for,
+* the sign its child-to-survival link must have according to viability theory,
+* which confounders have to be controlled for the link to mean anything.
+
+A fitted link whose sign contradicts the prior is not a discovery; it is treated as
+evidence that the mediator is carrying something else (spawn luck, block difficulty, or an
+accumulation artefact), and the chain is rejected with ``biological_sign_violation``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .schema import Edge
+
+
+@dataclass(frozen=True)
+class MediatorSpec:
+    name: str
+    variable: str
+    anchor: int
+    quantity: str
+    rationale: str
+    expected_sign_to_survival: int
+    confounders: tuple[str, ...] = field(default=("spawn_d", "energy0"))
+
+    def as_dict(self) -> dict:
+        return {"name": self.name, "variable": self.variable, "anchor": self.anchor,
+                "quantity": self.quantity, "rationale": self.rationale,
+                "expected_sign_to_survival": self.expected_sign_to_survival,
+                "confounders": list(self.confounders)}
+
+
+# Anchors are early on purpose: HORIZON is 300 steps, so 20/60 are inside the first fifth of
+# a life and the mediator cannot accumulate because the outcome took a long time.
+MEDIATORS: tuple[MediatorSpec, ...] = (
+    MediatorSpec(
+        name="reserve",
+        variable="energy",
+        anchor=60,
+        quantity="stored energy at step 60",
+        rationale="viability theory: the reserve is the buffer that absorbs variance in "
+                  "intake; a larger reserve at a fixed early time must raise survival",
+        expected_sign_to_survival=+1,
+    ),
+    MediatorSpec(
+        name="stress",
+        variable="e_min",
+        anchor=60,
+        quantity="lowest energy reached before step 60",
+        rationale="the stress load already incurred predicts how close the life came to "
+                  "the viability boundary; deeper dips must lower survival",
+        expected_sign_to_survival=+1,
+    ),
+    MediatorSpec(
+        name="intake",
+        variable="meals",
+        anchor=60,
+        quantity="meals eaten by step 60",
+        rationale="nutrient acquisition rate is the proximal driver of the reserve, so at "
+                  "a fixed early time more meals must raise survival",
+        expected_sign_to_survival=+1,
+    ),
+    MediatorSpec(
+        name="risk",
+        variable="low_e_steps",
+        anchor=60,
+        quantity="steps spent below 15% of the energy ceiling",
+        rationale="time spent near the boundary is exposure: more such steps must lower "
+                  "survival",
+        expected_sign_to_survival=-1,
+    ),
+    MediatorSpec(
+        name="information",
+        variable="cov",
+        anchor=60,
+        quantity="distinct cells observed by step 60",
+        rationale="information lowers the variance of future intake; the sign is expected "
+                  "positive but is weaker than the physiological ones, so it is registered "
+                  "as a secondary mediator",
+        expected_sign_to_survival=+1,
+    ),
+    MediatorSpec(
+        name="travel",
+        variable="dist",
+        anchor=60,
+        quantity="path length walked by step 60",
+        rationale="travel is a cost against a finite budget; at a fixed time more of it "
+                  "must lower survival",
+        expected_sign_to_survival=-1,
+    ),
+)
+
+
+def library_for(names: list[str] | None = None) -> tuple[MediatorSpec, ...]:
+    if names is None:
+        return MEDIATORS
+    wanted = set(names)
+    missing = wanted - {m.name for m in MEDIATORS}
+    if missing:
+        raise KeyError(f"unknown mediator(s): {sorted(missing)}")
+    return tuple(m for m in MEDIATORS if m.name in wanted)
+
+
+def chain_for(spec: MediatorSpec, intervention: str = "policy") -> list[Edge]:
+    """The two-edge chain: intervention -> mediator -> survival."""
+    return [
+        Edge(parent=intervention, child=spec.name, anchor=spec.anchor,
+             rationale=f"policy changes {spec.quantity}", expected_sign=0),
+        Edge(parent=spec.name, child="alive", anchor=spec.anchor,
+             rationale=spec.rationale,
+             expected_sign=spec.expected_sign_to_survival),
+    ]
