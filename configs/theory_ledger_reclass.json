@@ -1,0 +1,19 @@
+{
+  "registry": "docs/750",
+  "created": "2026-11-20",
+  "purpose": "Record the reclassification of a theory-ledger entry without editing the append-only ledger output. theory_ledger.py is deliberately untouched: its JSON refuses to be overwritten, and rewriting history is not how a correction is made here.",
+  "entries": {
+    "P5_transport_consistency": {
+      "status": "definitional",
+      "previous_status": "prediction",
+      "why": "docs/748 section 3 measured that the model ATE equals the fit-band arm gap and that the T1 miss equals (fit-band arm gap - test-band arm gap); the ledger's tolerance check therefore compares one quantity with itself and can never fail",
+      "evidence": [
+        "docs/748 section 3",
+        "results/causal_scm_ablation_20261120.json (fit gap 0.042535, test gap 0.059028, plain T1 -0.016493)",
+        "the same identity reproduces docs/739 exactly on docs/739 own bands (-0.001736 - 0.047743 = -0.049479)"
+      ],
+      "consequence": "excluded from any future count of 'theory predictions that hold'. The four remaining entries (P1, P2, P3, P4) still count. This does not change any stored result and does not by itself rebuild the ledger."
+    }
+  },
+  "next_ledger_rebuild": "when theory_ledger.py is next rebuilt with a new output path, mark P5 definitional instead of ok, and report the count as 4 of 4 falsifiable entries rather than 5 of 5"
+}

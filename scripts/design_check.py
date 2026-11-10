@@ -8,6 +8,9 @@ Four failure modes this project actually hit, all of them before any data existe
            conditional on rest_hold being an action)
   CONTROL  a control variable that is post-treatment (docs/383: controlling steps when
            steps are a mediator of energy)
+  THEORY-ID a pre-registration at or after 749 that does not say, before the run, which
+           theory prediction it bets on (docs/746 measured coverage 0.33 after the fact;
+           docs/749 made the line a precondition, docs/750 §2 is template v4)
 
 usage:
     python scripts/design_check.py docs/381_预注册_动作构成普查.md
@@ -52,6 +55,16 @@ PAIR_RULES = [
 ]
 DOC_NO = re.compile(r"(\d+)")
 
+# docs/749 | template v4.  From round 749 on a pre-registration must name its theory id
+# BEFORE the run: `theory_id: P*` or `theory_id: none`.  An id attached after the fates are
+# known is a choice, not evidence (746 §3; P6 is the counterexample - right number, wrong
+# reason).  Documents <=748 are exempt so frozen conclusions are never retro-flagged, and the
+# rule is deliberately narrow: it checks that the line exists and is well formed, not that the
+# id exists in the ledger or that it matches the content.
+THEORY_ID_CUTOFF = 749
+THEORY_ID_ALLOWED = re.compile(r"(P[\w\-.]+|none)")
+THEORY_ID_WHERE = "template v4: docs/750 §2"
+
 
 def check(path: Path) -> list[tuple[str, str, int, str]]:
     txt = path.read_text(encoding="utf-8", errors="replace")
@@ -65,6 +78,18 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
         for need, also, why in PAIR_RULES:
             if re.search(need, txt) and not re.search(also, txt):
                 out.append((why.split(":")[0], why, 0, ""))
+    # docs/749: the theory id is a precondition, not an after-the-fact audit.
+    if m and int(m.group(1)) >= THEORY_ID_CUTOFF and "预注册" in path.name:
+        values = [line.split(":", 1)[1].strip() for line in lines
+                  if line.strip().startswith("theory_id:")]
+        if not values:
+            out.append(("THEORY-ID",
+                        "no `theory_id:` line; write `theory_id: P*` or `theory_id: none` "
+                        "before the run (" + THEORY_ID_WHERE + ")", 0, ""))
+        elif not any(THEORY_ID_ALLOWED.fullmatch(v) for v in values):
+            out.append(("THEORY-ID",
+                        "`theory_id:` must be `P*` or `none`; empty or TBD is not a "
+                        "registration (" + THEORY_ID_WHERE + ")", 0, values[0][:40]))
     for i, line in enumerate(lines, 1):
         for pat, why in FORBIDDEN_DIRECTION:
             if re.search(pat, line):
