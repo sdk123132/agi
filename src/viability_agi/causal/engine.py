@@ -150,7 +150,26 @@ class ChainEngine:
                               weights=self._ipw(records, w_null, spec.anchor))
         a2_pass = excludes_zero(a2["ci95"])
         b2_pass = excludes_zero(b2["ci95"])
-        e_ok = not (a2_pass and b2_pass)
+        e_binary = not (a2_pass and b2_pass)
+
+        # docs/726: E2 puts a number on specificity - the response of the mediator to the
+        # intervention must differ between the two worlds by more than twice the larger of
+        # the two resolution thresholds.
+        if a_stat.get("sd") is not None and a2.get("sd") is not None:
+            se1 = a_stat["sd"] / a_stat["n"] ** 0.5
+            se2 = a2["sd"] / a2["n"] ** 0.5
+            se_s = (se1 ** 2 + se2 ** 2) ** 0.5
+            s_val = a_stat["mean"] - a2["mean"]
+            mde_max = max(a_stat.get("mde") or 0.0, a2.get("mde") or 0.0)
+            s_ci = [round(s_val - 1.96 * se_s, 6), round(s_val + 1.96 * se_s, 6)]
+            e2 = bool((s_val - 1.96 * se_s > 0 or s_val + 1.96 * se_s < 0)
+                      and abs(s_val) >= 2 * mde_max)
+            e2_detail = {"S": round(s_val, 6), "se": round(se_s, 6), "ci95": s_ci,
+                         "mde_max": round(mde_max, 6), "threshold": round(2 * mde_max, 6),
+                         "pass": e2}
+        else:
+            e2 = False
+            e2_detail = {"S": None, "pass": False}
 
         sel = self._selection_gap(records, w_effect, spec.anchor)
 
@@ -164,10 +183,10 @@ class ChainEngine:
             verdict, break_at = "biological_sign_violation", "child_to_outcome_sign"
         elif not d_stat["ok"]:
             verdict, break_at = "direction_inconsistent", "sign_of_path"
-        elif not e_ok:
+        elif not e2:
             verdict, break_at = "non_discriminating", "specificity"
         else:
-            verdict, break_at = "chain_supported", None
+            verdict, break_at = "chain_supported_pending_replication", None
 
         from .biology import chain_for
 
@@ -183,7 +202,8 @@ class ChainEngine:
                                   "fitted": b_stat["slope"], "pass": c_ok},
             "D_direction": d_stat,
             "E_specificity": {"in_null_world": {"A": a2, "B": b2},
-                              "A_pass": a2_pass, "B_pass": b2_pass, "pass": e_ok},
+                              "A_pass": a2_pass, "B_pass": b2_pass, "pass": e_binary,
+                              "E2_quantified": e2_detail},
             "F_selection": sel,
             "verdict": verdict,
             "break_at": break_at,
@@ -202,9 +222,10 @@ class ChainEngine:
         for spec in library_for(names):
             ev = self.evaluate_mediator(records, spec, w_effect, w_null)
             out["chains"][spec.name] = ev
-            if ev["verdict"] == "chain_supported":
+            if ev["verdict"] in ("chain_supported",
+                                  "chain_supported_pending_replication"):
                 out["supported"].append(spec.name)
-        out["engine_verdict"] = ("chain_supported" if out["supported"]
+        out["engine_verdict"] = ("chain_supported_pending_replication" if out["supported"]
                                  else "no_chain_passes_all_five_gates")
         return out
 

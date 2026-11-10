@@ -135,6 +135,36 @@ def test_ledger_is_append_only_and_verifies(tmp_path):
     assert EvidenceLedger.verify(path)["count"] == 3
 
 
+def test_e2_specificity_needs_a_difference_between_worlds():
+    """A mediator that moves the same amount in both worlds must fail E2."""
+
+    def build(world: str, shift: float):
+        out = []
+        for b in range(24):
+            for s in range(6):
+                med = shift + (1.0 if s < 3 else 0.0)
+                alive = 1 if s < (3 + int(2 * max(shift, 0))) else 0
+                out.append(LifeRecord(world=world, family="f", arm="base", block=b, seed=s,
+                                      alive=alive, spawn_d=0.5, energy0=60.0,
+                                      states={180: {"energy": med, "e_min": 30.0}}))
+                out.append(LifeRecord(world=world, family="f", arm="cand", block=b, seed=s,
+                                      alive=alive, spawn_d=0.5, energy0=60.0,
+                                      states={180: {"energy": med + shift,
+                                                    "e_min": 30.0}}))
+        return out
+
+    spec = [m for m in MEDIATORS if m.name == "late_reserve"][0]
+    eng = ChainEngine(perm=50)
+    same = build("W1", 1.0) + build("W2", 1.0)
+    ev_same = eng.evaluate_mediator(same, spec, "W1", "W2")
+    assert ev_same["E_specificity"]["E2_quantified"]["pass"] is False
+    assert ev_same["verdict"] != "chain_supported_pending_replication"
+
+    differ = build("W1", 4.0) + build("W2", 0.0)
+    ev_diff = eng.evaluate_mediator(differ, spec, "W1", "W2")
+    assert ev_diff["E_specificity"]["E2_quantified"]["pass"] is True
+
+
 def test_ledger_detects_tampering(tmp_path):
     path = os.path.join(tmp_path, "ledger.jsonl")
     led = EvidenceLedger(path)
