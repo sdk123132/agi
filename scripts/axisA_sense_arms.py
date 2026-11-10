@@ -57,8 +57,8 @@ def run(seed, pick, margin):
 
 
 def cell(args):
-    b, s = args
-    out = {k: run(BAND + 100 * b + s, p, m) for k, (p, m) in ARMS.items()}
+    band, b, s = args
+    out = {k: run(band + 100 * b + s, p, m) for k, (p, m) in ARMS.items()}
     return {"block": b, "seed": s,
             "alive": {k: v[0] for k, v in out.items()},
             "seq": {k: v[1] for k, v in out.items()},
@@ -98,11 +98,18 @@ def diffrate(a, b):
 
 
 def main() -> int:
-    out_path = os.path.join(ROOT, "results", "axisA_sense_farthest_safe_20261118.json")
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--band", type=int, default=BAND)
+    ap.add_argument("--blocks", type=int, default=BLOCKS)
+    ap.add_argument("--out", default="axisA_sense_farthest_safe_20261118.json")
+    args = ap.parse_args()
+    band, blocks = int(args.band), int(args.blocks)
+    out_path = os.path.join(ROOT, "results", args.out)
     if os.path.exists(out_path):
         print("REFUSING to overwrite", out_path)
         return 2
-    tasks = [(b, s) for b in range(BLOCKS) for s in range(SEEDS)]
+    tasks = [(band, b, s) for b in range(blocks) for s in range(SEEDS)]
     t0 = time.time()
     with Pool(int(os.environ.get("AXIS_WORKERS", "6"))) as pool:
         rows = pool.map(cell, tasks, chunksize=2)
@@ -110,7 +117,7 @@ def main() -> int:
     per = {b: {k: sum(r["alive"][k] for r in rows if r["block"] == b)
                / max(1, len([r for r in rows if r["block"] == b])) for k in ARMS}
            for b in blocks}
-    out = {"registry": "docs/619", "family": "sense_long", "band": BAND,
+    out = {"registry": "docs/619", "family": "sense_long", "band": band,
            "blocks": BLOCKS, "seeds": SEEDS, "arms": list(ARMS),
            "lives": len(rows) * len(ARMS), "seconds": round(time.time() - t0, 1),
            "survival": {k: round(sum(per[b][k] for b in blocks) / len(blocks), 4) for k in ARMS},
