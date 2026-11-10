@@ -23,6 +23,7 @@ from viability_agi.causal import (  # noqa: E402
     controlled_slope,
     library_for,
     paired_contrast,
+    random_effects,
     sign_consistency,
     validate_chain,
 )
@@ -163,6 +164,34 @@ def test_e2_specificity_needs_a_difference_between_worlds():
     differ = build("W1", 4.0) + build("W2", 0.0)
     ev_diff = eng.evaluate_mediator(differ, spec, "W1", "W2")
     assert ev_diff["E_specificity"]["E2_quantified"]["pass"] is True
+
+
+def test_random_effects_pools_agreeing_bands():
+    ds = [0.10, 0.11, 0.09]
+    ses = [0.05, 0.05, 0.05]
+    r = random_effects(ds, ses)
+    assert r["k"] == 3
+    assert abs(r["pooled"] - 0.10) < 1e-6
+    assert r["tau2"] == 0.0
+    assert r["ci95"][1] - r["ci95"][0] < 0.15
+
+
+def test_random_effects_flags_conflicting_bands():
+    r = random_effects([0.20, -0.05], [0.05, 0.05])
+    assert r["tau2"] > 0
+    lo, hi = r["ci95"]
+    assert lo < 0 < hi
+
+
+def test_pooled_reference_makes_direction_undecidable():
+    recs = _records("W1", "base", 0.0) + _records("W1", "cand", 0.25) \
+        + _records("W2", "base", 0.0) + _records("W2", "cand", 0.25)
+    eng = ChainEngine(perm=50, pooled_effect={"pooled": 0.05, "ci95": [-0.02, 0.12]})
+    spec = [m for m in MEDIATORS if m.name == "late_reserve"][0]
+    ev = eng.evaluate_mediator(recs, spec, "W1", "W2")
+    assert ev["D_mode"] == "undecidable_no_pooled_effect"
+    assert ev["verdict"] in ("undecidable_no_pooled_effect",
+                              "no_effect_to_trace", "broken_at_child_to_outcome")
 
 
 def test_ledger_detects_tampering(tmp_path):

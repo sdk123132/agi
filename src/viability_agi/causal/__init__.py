@@ -14,6 +14,7 @@ from .gates import (
     controlled_slope,
     paired_contrast,
     permutation_p95,
+    random_effects,
     sign_consistency,
 )
 from .ledger import EvidenceLedger
@@ -28,6 +29,7 @@ __all__ = [
     "controlled_slope",
     "paired_contrast",
     "permutation_p95",
+    "random_effects",
     "sign_consistency",
     "EvidenceLedger",
     "Chain",

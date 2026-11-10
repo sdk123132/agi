@@ -179,3 +179,29 @@ def sign_consistency(a_mean: float | None, b_slope: float | None,
 def excludes_zero(ci: Sequence[float | None]) -> bool:
     lo, hi = ci
     return bool(lo is not None and hi is not None and (lo > 0 or hi < 0))
+
+
+def random_effects(ds: Sequence[float], ses: Sequence[float]) -> dict:
+    """DerSimonian-Laird pooling with bands as the independent unit.
+
+    docs/730: the direction gate must not lean on a single band's sign when the between-band
+    spread is as large as the effect itself.
+    """
+    k = len(ds)
+    if k == 0:
+        return {"k": 0, "pooled": None, "ci95": [None, None], "tau2": None}
+    ws = [1.0 / (se * se) if se > 0 else 0.0 for se in ses]
+    sw = sum(ws)
+    fixed = sum(w * d for w, d in zip(ws, ds)) / sw if sw > 0 else mean(ds)
+    q = sum(w * (d - fixed) ** 2 for w, d in zip(ws, ds))
+    c = sw - sum(w * w for w in ws) / sw if sw > 0 else 0.0
+    tau2 = max(0.0, (q - (k - 1)) / c) if c > 0 else 0.0
+    wr = [1.0 / (se * se + tau2) if se > 0 else 0.0 for se in ses]
+    swr = sum(wr)
+    pooled = sum(w * d for w, d in zip(wr, ds)) / swr if swr > 0 else mean(ds)
+    se_pooled = (1.0 / swr) ** 0.5 if swr > 0 else 0.0
+    z = 1.96
+    return {"k": k, "pooled": round(pooled, 6), "se": round(se_pooled, 6),
+            "ci95": [round(pooled - z * se_pooled, 6), round(pooled + z * se_pooled, 6)],
+            "tau2": round(tau2, 6), "tau": round(tau2 ** 0.5, 6),
+            "q": round(q, 6), "weights": [round(w, 4) for w in wr]}

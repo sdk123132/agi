@@ -36,10 +36,11 @@ class ChainEngine:
     WEIGHT_CAP = 5.0
 
     def __init__(self, arms: Sequence[str] = ("base", "cand"), perm: int = 1000,
-                 intervention: str = "policy"):
+                 intervention: str = "policy", pooled_effect: dict | None = None):
         self.arms = tuple(arms)
         self.perm = perm
         self.intervention = intervention
+        self.pooled_effect = pooled_effect
 
     # -- helpers ---------------------------------------------------------
     @staticmethod
@@ -137,9 +138,26 @@ class ChainEngine:
         # C: biological sign
         c_ok = biological_sign_ok(b_stat["slope"], spec.expected_sign_to_survival)
 
-        # D: direction consistency against the measured total effect
+        # D: direction consistency.  docs/730 - when a pooled reference is supplied the sign
+        # comes from the pooled interval, and a pooled interval that straddles zero makes the
+        # gate undecidable instead of borrowing a single band's coin flip.
         total = self._world_summary(records, w_effect)["total_effect"]
-        d_stat = sign_consistency(a_stat["mean"], b_stat["slope"], total["mean"])
+        d_state = "single_band"
+        if self.pooled_effect is not None:
+            pooled_ci = self.pooled_effect.get("ci95", [None, None])
+            if not excludes_zero(pooled_ci):
+                d_state = "undecidable_no_pooled_effect"
+                d_stat = {"a_sign": 0, "b_sign": 0, "path_sign": 0, "total_sign": 0,
+                          "ok": False,
+                          "pooled": self.pooled_effect.get("pooled"),
+                          "pooled_ci95": pooled_ci}
+            else:
+                d_state = "pooled"
+                d_stat = sign_consistency(a_stat["mean"], b_stat["slope"],
+                                          self.pooled_effect.get("pooled"))
+                d_stat["pooled_ci95"] = pooled_ci
+        else:
+            d_stat = sign_consistency(a_stat["mean"], b_stat["slope"], total["mean"])
 
         # E: specificity - the same chain in the world where the intervention does not help
         a2 = paired_contrast(self._block_means(records, w_null, cand, spec.variable,
@@ -181,6 +199,8 @@ class ChainEngine:
             verdict, break_at = "broken_at_child_to_outcome", "child_to_outcome"
         elif not c_ok:
             verdict, break_at = "biological_sign_violation", "child_to_outcome_sign"
+        elif d_state == "undecidable_no_pooled_effect":
+            verdict, break_at = "undecidable_no_pooled_effect", "pooled_effect"
         elif not d_stat["ok"]:
             verdict, break_at = "direction_inconsistent", "sign_of_path"
         elif not e2:
@@ -201,6 +221,7 @@ class ChainEngine:
             "C_biological_sign": {"expected": spec.expected_sign_to_survival,
                                   "fitted": b_stat["slope"], "pass": c_ok},
             "D_direction": d_stat,
+            "D_mode": d_state,
             "E_specificity": {"in_null_world": {"A": a2, "B": b2},
                               "A_pass": a2_pass, "B_pass": b2_pass, "pass": e_binary,
                               "E2_quantified": e2_detail},
