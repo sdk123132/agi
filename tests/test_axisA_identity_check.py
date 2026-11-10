@@ -1,0 +1,77 @@
+"""Contract tests for docs/757: the identity warning must catch new files and spare history."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import axisA_identity_check as chk  # noqa: E402
+
+CUTOFF = 2_000_000_000.0        # far future: everything written now is "new"
+IDENT = {"arm": "nearest:0.20+h1.5", "control": "cells", "anchor": 20,
+         "question_id": "Q1_adopted_rule_s8"}
+
+
+def write(tmp_path: Path, name: str, payload: dict, mtime: float) -> Path:
+    path = tmp_path / name
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+def band(mean: float) -> dict:
+    return {"band": 2090000, "mean": mean, "ci95": [mean - 0.02, mean + 0.02]}
+
+
+def test_new_file_without_identity_is_flagged(tmp_path):
+    p = write(tmp_path, "axisA_new.json",
+              {"family": "sparse_8", "bands": [band(0.05), band(0.06)]}, 2_100_000_000.0)
+    row = chk.check_file(str(p), CUTOFF)
+    assert row["status"] == "violation"
+    assert row["violations"] == 2 and row["deltas"] == 2
+
+
+def test_file_level_comparison_passes(tmp_path):
+    p = write(tmp_path, "axisA_new.json",
+              {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05), band(0.06)]},
+              2_100_000_000.0)
+    row = chk.check_file(str(p), CUTOFF)
+    assert row["status"] == "ok" and row["violations"] == 0
+
+
+def test_node_level_comparison_passes(tmp_path):
+    node = dict(band(0.05), comparison=IDENT)
+    p = write(tmp_path, "axisA_new.json", {"family": "sparse_8", "bands": [node]},
+              2_100_000_000.0)
+    row = chk.check_file(str(p), CUTOFF)
+    assert row["status"] == "ok" and row["with_identity"] == 1
+
+
+def test_incomplete_comparison_is_not_identity(tmp_path):
+    node = dict(band(0.05), comparison={"arm": "nearest", "control": "cells"})
+    p = write(tmp_path, "axisA_new.json", {"family": "sparse_8", "bands": [node]},
+              2_100_000_000.0)
+    assert chk.check_file(str(p), CUTOFF)["violations"] == 1
+
+
+def test_history_is_grandfathered(tmp_path):
+    p = write(tmp_path, "axisA_old.json",
+              {"family": "sparse_8", "bands": [band(0.05)]}, 1_900_000_000.0)
+    row = chk.check_file(str(p), CUTOFF)
+    assert row["status"] == "grandfathered" and row["violations"] == 0
+
+
+def test_file_without_deltas_is_ignored(tmp_path):
+    p = write(tmp_path, "axisA_table.json", {"table": {"k": 3, "pooled": 0.1}},
+              2_100_000_000.0)
+    assert chk.check_file(str(p), CUTOFF)["status"] == "no_deltas"
+
+
+def test_warn_mode_never_fails_the_build():
+    assert chk.exit_code(5, strict=False) == 0
+    assert chk.exit_code(5, strict=True) == 1
+    assert chk.exit_code(0, strict=True) == 0

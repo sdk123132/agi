@@ -1,0 +1,9 @@
+{
+ "registry": "docs/757",
+ "purpose": "Identity becomes a write-time field from this instant; earlier results are grandfathered and are never rewritten.",
+ "rule": "every per-band delta node in results/axisA_*.json written at or after cutoff_epoch must carry comparison{arm,control,anchor,question_id}, either on the node or in a file-level comparison block",
+ "mode": "warn_only_for_two_rounds (docs/757 section 2); strict later",
+ "cutoff_epoch": 1794353879.038,
+ "cutoff_iso": "2026-11-11T07:37:59",
+ "grandfathered_before": "results written before cutoff_iso are counted, never flagged"
+}

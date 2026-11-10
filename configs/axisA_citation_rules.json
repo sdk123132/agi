@@ -1,0 +1,13 @@
+{
+ "registry": "docs/754",
+ "purpose": "How the family table may be cited. Numbers unchanged; this file only fixes the sentence that must accompany them.",
+ "table": "results/axisA_family_table_v2_20261120.json",
+ "required_accompaniment": {
+  "Q1_adopted_rule_s8": "20/102 deltas, 8/25 bands (sparse_8)",
+  "Q2_neighbours": "single_band per family; not a replication",
+  "Q3_tier_4x": "single_band per family; not a replication",
+  "Q4_mild_pose": "single_band per family; not a replication",
+  "Q5_far_band": "single_band per family; not a replication"
+ },
+ "forbidden": "quoting a cell without its coverage; calling Q2-Q5 replications"
+}
