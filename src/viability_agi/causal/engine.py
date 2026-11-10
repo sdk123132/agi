@@ -20,6 +20,7 @@ from typing import Iterable, Sequence
 from .biology import MediatorSpec, library_for
 from .gates import (
     biological_sign_ok,
+    cluster_robust_mean,
     controlled_slope,
     excludes_zero,
     mean,
@@ -45,29 +46,30 @@ class ChainEngine:
     # -- helpers ---------------------------------------------------------
     @staticmethod
     def _block_means(records: Iterable, world: str, arm: str, variable: str,
-                     anchor: int) -> dict[int, float]:
-        per: dict[int, list[float]] = {}
+                     anchor: int) -> dict:
+        """band-aware: the key is (band, block) so two bands' block 0 do not collide."""
+        per: dict[tuple, list[float]] = {}
         for r in records:
             if r.world != world or r.arm != arm:
                 continue
             v = r.value(variable, anchor)
             if v is None:
                 continue
-            per.setdefault(r.block, []).append(float(v))
-        return {b: mean(v) for b, v in per.items()}
+            per.setdefault((getattr(r, "band", None), r.block), []).append(float(v))
+        return {k: mean(v) for k, v in per.items()}
 
     @staticmethod
     def _block_means_outcome(records: Iterable, world: str, arm: str,
-                             outcome: str) -> dict[int, float]:
-        per: dict[int, list[float]] = {}
+                             outcome: str) -> dict:
+        per: dict[tuple, list[float]] = {}
         for r in records:
             if r.world != world or r.arm != arm:
                 continue
             y = getattr(r, outcome, None)
             if y is None:
                 continue
-            per.setdefault(r.block, []).append(float(y))
-        return {b: mean(v) for b, v in per.items()}
+            per.setdefault((getattr(r, "band", None), r.block), []).append(float(y))
+        return {k: mean(v) for k, v in per.items()}
 
     @staticmethod
     def _anchor_coverage(records: Iterable, world: str, anchor: int) -> dict[str, float]:
@@ -120,10 +122,21 @@ class ChainEngine:
         a_means = self._block_means(records, w_effect, base, spec.variable, spec.anchor)
         c_means = self._block_means(records, w_effect, cand, spec.variable, spec.anchor)
 
-        # A: paired difference, plus label randomisation on the block deltas
+        # A: paired difference, plus label randomisation on the block deltas.
+        # docs/733: when the data carry several bands, blocks are clustered inside bands, so
+        # the parent link is pooled with a cluster-robust error instead of pretending blocks
+        # from different bands are independent.
         shared = sorted(set(a_means) & set(c_means))
-        deltas = [c_means[b] - a_means[b] for b in shared]
-        a_stat = paired_contrast(c_means, a_means)
+        deltas = [c_means[k] - a_means[k] for k in shared]
+        clusters: dict = {}
+        for k in shared:
+            clusters.setdefault(k[0], []).append(c_means[k] - a_means[k])
+        if len([v for v in clusters.values() if v]) >= 2:
+            a_stat = cluster_robust_mean(clusters)
+            a_stat["mode"] = "cluster_robust"
+        else:
+            a_stat = paired_contrast(c_means, a_means)
+            a_stat["mode"] = "single_band"
         p95 = permutation_p95(deltas, n=self.perm, seed=hash(spec.name) & 0xFFFF)
         a_pass = bool(excludes_zero(a_stat["ci95"]) and
                       (a_stat["mean"] is not None and abs(a_stat["mean"]) > p95))
@@ -173,9 +186,15 @@ class ChainEngine:
         # docs/726: E2 puts a number on specificity - the response of the mediator to the
         # intervention must differ between the two worlds by more than twice the larger of
         # the two resolution thresholds.
-        if a_stat.get("sd") is not None and a2.get("sd") is not None:
+        # docs/734: the A statistic may be cluster-robust, which exposes "se" and not "sd";
+        # reading only "sd" silently switched E2 off in the first v6 pass.
+        se1 = a_stat.get("se")
+        if se1 is None and a_stat.get("sd") is not None:
             se1 = a_stat["sd"] / a_stat["n"] ** 0.5
+        se2 = a2.get("se")
+        if se2 is None and a2.get("sd") is not None:
             se2 = a2["sd"] / a2["n"] ** 0.5
+        if se1 is not None and se2 is not None:
             se_s = (se1 ** 2 + se2 ** 2) ** 0.5
             s_val = a_stat["mean"] - a2["mean"]
             mde_max = max(a_stat.get("mde") or 0.0, a2.get("mde") or 0.0)

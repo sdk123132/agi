@@ -11,6 +11,7 @@ from .biology import MEDIATORS, MediatorSpec, library_for
 from .engine import ChainEngine
 from .gates import (
     biological_sign_ok,
+    cluster_robust_mean,
     controlled_slope,
     paired_contrast,
     permutation_p95,
@@ -26,6 +27,7 @@ __all__ = [
     "library_for",
     "ChainEngine",
     "biological_sign_ok",
+    "cluster_robust_mean",
     "controlled_slope",
     "paired_contrast",
     "permutation_p95",

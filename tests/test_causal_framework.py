@@ -20,6 +20,7 @@ from viability_agi.causal import (  # noqa: E402
     EvidenceLedger,
     LifeRecord,
     biological_sign_ok,
+    cluster_robust_mean,
     controlled_slope,
     library_for,
     paired_contrast,
@@ -192,6 +193,40 @@ def test_pooled_reference_makes_direction_undecidable():
     assert ev["D_mode"] == "undecidable_no_pooled_effect"
     assert ev["verdict"] in ("undecidable_no_pooled_effect",
                               "no_effect_to_trace", "broken_at_child_to_outcome")
+
+
+def test_cluster_robust_mean_inflates_for_clustered_blocks():
+    # two bands that disagree: clustering must widen the interval versus naive blocks
+    clusters = {1: [0.2, 0.2, 0.2, 0.2], 2: [0.0, 0.0, 0.0, 0.0]}
+    cr = cluster_robust_mean(clusters)
+    naive = paired_contrast({0: 0.2, 1: 0.2, 2: 0.0, 3: 0.0},
+                            {0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0})
+    assert cr["g"] == 2 and cr["n"] == 8
+    assert abs(cr["mean"] - 0.1) < 1e-9
+    assert cr["ci95"][1] - cr["ci95"][0] > naive["ci95"][1] - naive["ci95"][0]
+
+
+def test_engine_pools_parent_link_across_bands():
+    recs = []
+    for band in (1, 2, 3):
+        for b in range(12):
+            for s in range(4):
+                base_v = 1.0 + 0.1 * s
+                cand_v = base_v + 1.0
+                recs.append(LifeRecord(world="W1", family="f", arm="base", block=b, seed=s,
+                                      alive=int(s % 2 == 0), spawn_d=0.5, energy0=60.0,
+                                      states={180: {"energy": base_v, "e_min": 5.0}},
+                                      band=band))
+                recs.append(LifeRecord(world="W1", family="f", arm="cand", block=b, seed=s,
+                                      alive=int(s % 2 == 0), spawn_d=0.5, energy0=60.0,
+                                      states={180: {"energy": cand_v, "e_min": 5.0}},
+                                      band=band))
+    eng = ChainEngine(perm=50)
+    spec = [m for m in MEDIATORS if m.name == "late_reserve"][0]
+    ev = eng.evaluate_mediator(recs, spec, "W1", "W1")
+    assert ev["A_parent_to_child"]["contrast"]["mode"] == "cluster_robust"
+    assert ev["A_parent_to_child"]["contrast"]["g"] == 3
+    assert ev["A_parent_to_child"]["pass"] is True
 
 
 def test_ledger_detects_tampering(tmp_path):

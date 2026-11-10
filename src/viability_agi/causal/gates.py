@@ -117,7 +117,7 @@ def controlled_slope(records: Iterable, world: str, variable: str, anchor: int,
     the remaining variation is life-to-life inside the same cell, and the spawn distance is
     added as a second regressor so spawn luck cannot masquerade as a mechanism.
     """
-    buckets: dict[tuple[str, int], list[tuple[float, float, float]]] = {}
+    buckets: dict[tuple, list[tuple[float, float, float]]] = {}
     for r in records:
         if r.world != world:
             continue
@@ -130,10 +130,11 @@ def controlled_slope(records: Iterable, world: str, variable: str, anchor: int,
         y = getattr(r, outcome, None)
         if y is None:
             continue
-        buckets.setdefault((r.arm, r.block), []).append((float(v), float(c), float(y)))
+        buckets.setdefault((r.arm, getattr(r, "band", None), r.block), []).append(
+            (float(v), float(c), float(y)))
     xs, ss, ys, ws = [], [], [], []
     used = 0
-    for (arm, _b), trio in buckets.items():
+    for (arm, _band, _b), trio in buckets.items():
         if len(trio) < 2:
             continue
         if all(t[2] == trio[0][2] for t in trio):
@@ -179,6 +180,40 @@ def sign_consistency(a_mean: float | None, b_slope: float | None,
 def excludes_zero(ci: Sequence[float | None]) -> bool:
     lo, hi = ci
     return bool(lo is not None and hi is not None and (lo > 0 or hi < 0))
+
+
+def cluster_robust_mean(clusters: dict, df_t: float | None = None) -> dict:
+    """Pooled mean of block-level values with a cluster-robust (CR1) standard error.
+
+    docs/733: bands are clusters, not independent blocks.  Treating blocks from the same
+    band as independent understates the error, and treating bands as the only unit throws
+    away within-band precision; CR1 keeps the blocks and inflates by the cluster design.
+    """
+    vals = [v for vs in clusters.values() for v in vs]
+    n = len(vals)
+    g = len([k for k, vs in clusters.items() if vs])
+    if n < 2 or g < 2:
+        return {"n": n, "g": g, "mean": None, "ci95": [None, None], "mde": None}
+    m = mean(vals)
+    acc = 0.0
+    for vs in clusters.values():
+        if not vs:
+            continue
+        s = sum(v - m for v in vs)
+        acc += s * s
+    cr1 = g / (g - 1)
+    var = cr1 * acc / (n * n)
+    se = math.sqrt(var)
+    t = df_t if df_t is not None else _t_for_df(g - 1)
+    return {"n": n, "g": g, "mean": round(m, 6), "se": round(se, 6),
+            "ci95": [round(m - t * se, 6), round(m + t * se, 6)],
+            "mde": round(t * se, 6), "t": t}
+
+
+def _t_for_df(df: int) -> float:
+    table = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571,
+             6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228}
+    return table.get(df, 1.96)
 
 
 def random_effects(ds: Sequence[float], ses: Sequence[float]) -> dict:

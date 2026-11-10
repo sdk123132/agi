@@ -77,6 +77,7 @@ class LifeRecord:
     spawn_d: float
     energy0: float
     states: dict[int, dict[str, float]] = field(default_factory=dict)
+    band: int | None = None
 
     def value(self, var: str, anchor: int) -> float | None:
         st = self.states.get(anchor)
@@ -87,6 +88,6 @@ class LifeRecord:
 
     def as_dict(self) -> dict[str, Any]:
         return {"world": self.world, "family": self.family, "arm": self.arm,
-                "block": self.block, "seed": self.seed, "alive": self.alive,
-                "spawn_d": self.spawn_d, "energy0": self.energy0,
+                "band": self.band, "block": self.block, "seed": self.seed,
+                "alive": self.alive, "spawn_d": self.spawn_d, "energy0": self.energy0,
                 "states": {str(k): v for k, v in self.states.items()}}
