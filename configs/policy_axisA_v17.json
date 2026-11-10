@@ -1,0 +1,87 @@
+{
+ "policy_id": "axisA_v17",
+ "created": "2026-11-10T19:50:20",
+ "updated": "docs/693: sparse_8 combination confirmed after the six-band proportion (6/6 positive)",
+ "registry": "docs/693",
+ "supersedes": "axisA_v16",
+ "verdict_vocabulary": {
+  "1-2 blocks": {
+   "strongest_allowed": "direction positive / direction negative",
+   "forbidden": [
+    "better than",
+    "worse than",
+    "significant"
+   ],
+   "note": "block-level t(1) CI is ~[-0.43,+0.53]; sign test p=0.25"
+  },
+  "3-5 blocks": {
+   "strongest_allowed": "better / worse",
+   "requires": "block-level t CI excludes 0 and sign test p < 0.10"
+  },
+  ">=6 blocks": {
+   "strongest_allowed": "significantly better / worse",
+   "requires": "block-level t(df>=5) CI excludes 0 and sign test p < 0.05"
+  },
+  "units": "outermost independent unit (block), never seeds within a block"
+ },
+ "ceiling_rule": "a loss larger than the headroom cannot be a ceiling artefact: headroom (1 - P0) must be compared with the loss before invoking saturation; if loss > headroom the sign is real",
+ "per_family": {
+  "sparse_short6": {
+   "plan_full_lo": true,
+   "frontier_pick": "cells",
+   "evidence": "P3: docs/502+506, 62 blocks, +0.130, CI [0.114,0.147]. cells: docs/581 D-arm (cells+P3) +0.2552 [0.1831,0.3274], 21/24 blocks positive",
+   "status": "significant better (24 blocks, combination arm)"
+  },
+  "sparse_mid6": {
+   "plan_full_lo": false,
+   "frontier_pick": "cells",
+   "evidence": "docs/578, 24 blocks, +0.2656 [0.1990,0.3322], 23/24 blocks positive; mechanism docs/590 (acquisition rate +4.6 meals per 100 steps)",
+   "status": "significant better (24 blocks)"
+  },
+  "sparse_8": {
+   "plan_full_lo": false,
+   "frontier_pick": "nearest",
+   "evidence": "docs/594, 24 blocks, +0.1458 [0.0350,0.2566], device 0.679; mechanism docs/597 (+7.82 meals per 100 steps)",
+   "status": "significant better (24 blocks)",
+   "pick_margin": 0.2,
+   "frontier_horizon_mult": 1.5,
+   "combo_evidence": "docs/683: 24 blocks band 1528600, +0.1042 [0.0100,0.1984], MDE 0.094; 12 blocks band 1526200, +0.1042 [0.0040,0.2050], MDE 0.101",
+   "combo_status": "confirmed (6/6 bands positive, docs/693)"
+  },
+  "sparse_short": {
+   "plan_full_lo": false,
+   "frontier_pick": "nearest",
+   "evidence": "docs/594, 24 blocks, +0.2031 [0.0933,0.3130], device 0.665; mechanism docs/599 (+5.03 meals per 100 steps)",
+   "status": "significant better (24 blocks)",
+   "combo_evidence": "docs/689: replication on band 1538200 failed (+0.0573 [-0.0221,+0.1366]); overrides removed",
+   "combo_status": "reverted (replication failed, docs/689)"
+  },
+  "sparse_mid": {
+   "plan_full_lo": false,
+   "frontier_pick": "nearest",
+   "pick_margin": 0.1,
+   "evidence": "docs/602, 24 blocks, +0.1406 [0.0280,0.2532], 14/24 blocks positive, device 0.682; cells fails here (+0.021, docs/601) so this family takes nearest instead",
+   "status": "significant better (24 blocks)",
+   "note": "rule differs from the other four families: the transferable object is the class of non-value rules, the member depends on family structure"
+  },
+  "sense_long": {
+   "plan_full_lo": false,
+   "evidence": "docs/509, 31 blocks, -0.049, CI [-0.067,-0.030], 5/31 blocks positive; cells is a no-op here (docs/580, 0.000)",
+   "status": "significant worse (31 blocks)",
+   "note": "no selection rule adopted: cells does not change behaviour, nearest untested"
+  }
+ },
+ "provenance": {
+  "script": "scripts/axisA_six_bands.py",
+  "bands": [
+   1526200,
+   1528600,
+   1538200,
+   1554600,
+   1557000,
+   1562000
+  ],
+  "result_json": "axisA_six_bands_20261119.json",
+  "outcome": "confirmed"
+ }
+}
