@@ -60,19 +60,27 @@ def run(family, seed, pick, margin):
 
 
 def cell(args):
-    fam, b, s = args
+    fam, band, b, s = args
     return {"family": fam, "block": b, "seed": s,
-            "arms": {k: run(fam, BAND + 100 * b + s, p, m) for k, (p, m) in ARMS.items()}}
+            "arms": {k: run(fam, band + 100 * b + s, p, m) for k, (p, m) in ARMS.items()}}
 
 
 def main() -> int:
-    out_path = os.path.join(ROOT, "results", "axisA_visibility_20261118.json")
+    global BAND, BLOCKS
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--band", type=int, default=BAND)
+    ap.add_argument("--blocks", type=int, default=BLOCKS)
+    ap.add_argument("--out", default="axisA_visibility_20261118.json")
+    args = ap.parse_args()
+    BAND, BLOCKS = int(args.band), int(args.blocks)
+    out_path = os.path.join(ROOT, "results", args.out)
     if os.path.exists(out_path):
         print("REFUSING to overwrite", out_path)
         return 2
     t0 = time.time()
     with Pool(int(os.environ.get("AXIS_WORKERS", "6"))) as pool:
-        rows = pool.map(cell, [(f, b, s) for f in FAMILIES
+        rows = pool.map(cell, [(f, BAND, b, s) for f in FAMILIES
                               for b in range(BLOCKS) for s in range(SEEDS)],
                         chunksize=4)
     out = {"registry": "docs/650", "band": BAND, "blocks": BLOCKS, "seeds": SEEDS,

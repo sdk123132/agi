@@ -35,7 +35,8 @@ ARMS = {"A": ("value", 0.0, False), "B": ("value", 0.0, True),
 T23 = 2.069
 
 
-def run(family, seed, pick, margin, override):
+def run(family, seed, pick, margin, override, thresh=None):
+    thresh = THRESH if thresh is None else float(thresh)
     cfg = transfer_world(family, seed)
     kw = dict(theta=dict(THETA), sense_prior=4.0, mark_mode="lo",
               plan=True, plan_min_lo=True)
@@ -49,7 +50,7 @@ def run(family, seed, pick, margin, override):
     step_len = cfg.max_move_distance
     while steps < HORIZON and obs.alive:
         a = agent.act(obs)
-        if override and obs.energy < THRESH:
+        if override and obs.energy < thresh:
             best = None
             for e in obs.visible_resources:
                 d = math.hypot(e.x - obs.position[0], e.y - obs.position[1])
@@ -74,9 +75,9 @@ def run(family, seed, pick, margin, override):
 
 
 def cell(args):
-    fam, b, s = args
+    fam, band, thresh, b, s = args
     return {"family": fam, "block": b, "seed": s,
-            "arms": {k: run(fam, BAND + 100 * b + s, p, m, o)
+            "arms": {k: run(fam, band + 100 * b + s, p, m, o, thresh)
                      for k, (p, m, o) in ARMS.items()}}
 
 
@@ -118,7 +119,7 @@ def main() -> int:
     rows = []
     for fam in FAMILIES:
         with Pool(int(os.environ.get("AXIS_WORKERS", "6"))) as pool:
-            rows.extend(pool.map(cell, [(fam, b, s) for b in range(BLOCKS)
+            rows.extend(pool.map(cell, [(fam, BAND, THRESH, b, s) for b in range(BLOCKS)
                                         for s in range(SEEDS)], chunksize=4))
     out = {"registry": "docs/642", "band": BAND, "blocks": BLOCKS, "seeds": SEEDS,
            "threshold": THRESH, "arms": list(ARMS), "lives": len(rows) * len(ARMS),
