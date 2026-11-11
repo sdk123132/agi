@@ -154,7 +154,7 @@ def main() -> int:
         print("REFUSING to overwrite", out_path)
         return 2
     t0 = time.time()
-    jobs = [(f, s) for f in FAMILIES for s in range(SEEDS)]
+    jobs = [(f, BAND + s) for f in FAMILIES for s in range(SEEDS)]
     with Pool(int(os.environ.get("AXIS_WORKERS", "6"))) as pool:
         rows = pool.map(cell, jobs, chunksize=4)
         anchor_rows = [pool.apply_async(run_life, (FAMILIES[0], ANCHOR_BAND + s, "A"))
