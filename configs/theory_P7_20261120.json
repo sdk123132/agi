@@ -1,0 +1,68 @@
+{
+ "theory_id": "P7_resolvability_scaling",
+ "status": "pending",
+ "created": "2026-11-20",
+ "registry": "docs/793",
+ "claim": "within sparse_8, on a fresh band pair with 24 blocks and 6+6 bands, the L24 interaction advantage scales with the fit-band arm gap: at g >= 0.060 the delta lies in [+0.004, +0.015] and clears its own MDE, at g <= 0.045 the delta stays below +0.004",
+ "scope": {
+  "family": "sparse_8",
+  "design": "fresh band pair, 24 blocks, 6+6 bands, judge L24 only",
+  "excluded": [
+   "other families, whose Brier scale differs (the sparse_mid6 point is out of scope by construction, not by result)"
+  ]
+ },
+ "antecedent": {
+  "name": "fit_band_arm_gap",
+  "field": "device.fit_gap",
+  "measurable_before_judging": true
+ },
+ "prediction": {
+  "if_gap_ge": 0.06,
+  "delta_range": [
+   0.004,
+   0.015
+  ],
+  "must_clear_mde": true,
+  "if_gap_le": 0.045,
+  "delta_lt": 0.004,
+  "grey_zone": [
+   0.045,
+   0.06
+  ]
+ },
+ "falsifier": "any future run meeting the design prerequisite whose delta falls outside the clause that applies to its measured fit-band gap, irrespective of how plausible the point estimate looks",
+ "prior_points": [
+  {
+   "source": "docs/760",
+   "family": "sparse_8",
+   "file": "results/causal_scm_fitladder_20261120.json",
+   "fit_gap": 0.042535,
+   "delta": 0.001489,
+   "in_scope": true
+  },
+  {
+   "source": "docs/764",
+   "family": "sparse_8",
+   "file": "results/causal_scm_ladder2_20261120.json",
+   "fit_gap": 0.075521,
+   "delta": 0.009696,
+   "in_scope": true
+  },
+  {
+   "source": "docs/768",
+   "family": "sparse_8",
+   "file": "results/causal_scm_ladder3_20261120.json",
+   "fit_gap": 0.064236,
+   "delta": 0.006848,
+   "in_scope": true
+  },
+  {
+   "source": "docs/772",
+   "family": "sparse_mid6",
+   "file": "results/causal_scm_ladder_family_20261120.json",
+   "fit_gap": 0.013021,
+   "delta": 0.002917,
+   "in_scope": false
+  }
+ ]
+}
