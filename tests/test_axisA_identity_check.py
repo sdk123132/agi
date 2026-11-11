@@ -77,6 +77,23 @@ def test_warn_mode_never_fails_the_build():
     assert chk.exit_code(0, strict=True) == 0
 
 
+def test_unknown_question_is_a_violation(tmp_path):
+    bad = dict(IDENT, question_id="Q9_invented")
+    p = write(tmp_path, "axisA_new.json",
+              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)]},
+              2_100_000_000.0)
+    row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"})
+    assert row["violations"] == 1 and row["unknown_question"] == 1
+
+
+def test_known_question_passes_with_vocabulary(tmp_path):
+    p = write(tmp_path, "axisA_new.json",
+              {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05)]},
+              2_100_000_000.0)
+    row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"})
+    assert row["violations"] == 0 and row["unknown_question"] == 0
+
+
 def test_cli_strict_fails_on_violation(tmp_path, monkeypatch):
     write(tmp_path, "axisA_new.json",
           {"family": "sparse_8", "bands": [band(0.05)]}, 2_100_000_000.0)

@@ -1,0 +1,13 @@
+{
+ "registry": "docs/765",
+ "purpose": "Controlled vocabulary for comparison.question_id. An id that is not listed here is a violation, because a field with a key nobody else uses cannot be pooled - the docs/735 defect in lighter form.",
+ "questions": {
+  "Q1_adopted_rule_s8": "adopted rule (nearest 0.20 + h1.5) vs cells on sparse_8, six historical bands",
+  "Q2_neighbours": "the same rule on five neighbouring families, one band each",
+  "Q3_tier_4x": "the same rule on the 4x-spacing tier",
+  "Q4_mild_pose": "the mild pose (nearest 0.10 + h1.0) on three families",
+  "Q5_far_band": "the far end of a wide band (farthest 0.30 + h1.5), two families"
+ },
+ "source": "results/comparison_registry_20261120.json (docs/740); ids copied by script, not by hand",
+ "add_rule": "a new id is added only together with the doc that registers it, and it must also enter comparison_registry; this file is append-only"
+}

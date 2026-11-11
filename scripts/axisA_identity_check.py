@@ -49,24 +49,43 @@ def has_identity(d) -> bool:
             and all(k in d and d[k] not in (None, "") for k in KEYS))
 
 
-def check_file(path: str, cutoff_epoch: float) -> dict:
+def question_ok(comp, vocab) -> bool:
+    """docs/765: a complete comparison block is still useless if its key is not in the book."""
+    if vocab is None:
+        return True
+    return isinstance(comp, dict) and comp.get("question_id") in vocab
+
+
+def check_file(path: str, cutoff_epoch: float, vocab=None) -> dict:
     name = os.path.basename(path)
     try:
         data = json.load(open(path, encoding="utf-8"))
     except Exception as exc:                      # noqa: BLE001 - a scan must not die
         return {"file": name, "status": "parse_error", "error": str(exc),
-                "deltas": 0, "with_identity": 0, "violations": 0}
+                "deltas": 0, "with_identity": 0, "violations": 0,
+                "unknown_question": 0}
     nodes = deltas(data)
     if not nodes:
         return {"file": name, "status": "no_deltas", "deltas": 0,
-                "with_identity": 0, "violations": 0}
+                "with_identity": 0, "violations": 0, "unknown_question": 0}
     top = data.get("comparison") if isinstance(data, dict) else None
-    with_id = sum(1 for n in nodes if has_identity(n.get("comparison")) or has_identity(top))
+    with_id = unknown_q = 0
+    for n in nodes:
+        comp = n.get("comparison")
+        if not has_identity(comp):
+            comp = top if has_identity(top) else None
+        if comp is None:
+            continue
+        if question_ok(comp, vocab):
+            with_id += 1
+        else:
+            unknown_q += 1
     grandfathered = os.path.getmtime(path) < cutoff_epoch
     violations = 0 if grandfathered else len(nodes) - with_id
     return {"file": name, "status": ("grandfathered" if grandfathered else
                                      "ok" if violations == 0 else "violation"),
-            "deltas": len(nodes), "with_identity": with_id, "violations": violations}
+            "deltas": len(nodes), "with_identity": with_id, "violations": violations,
+            "unknown_question": unknown_q}
 
 
 def exit_code(violations: int, strict: bool) -> int:
@@ -79,33 +98,52 @@ def main() -> int:
     root = R
     if "--root" in sys.argv:
         root = sys.argv[sys.argv.index("--root") + 1]
-    if not no_write and os.path.exists(OUT):
-        print("REFUSING to overwrite", OUT)
+    out_path = OUT
+    if "--out" in sys.argv:
+        out_path = sys.argv[sys.argv.index("--out") + 1]
+    if not no_write and os.path.exists(out_path):
+        print("REFUSING to overwrite", out_path)
         return 2
     cfg = json.load(open(CFG, encoding="utf-8"))
     cutoff = float(cfg["cutoff_epoch"])
+    vocab_path = os.path.join(ROOT, "configs", "axisA_question_vocabulary.json")
+    try:
+        vocab = set(json.load(open(vocab_path, encoding="utf-8"))["questions"])
+    except Exception as exc:                      # noqa: BLE001 - the gate depends on it
+        print("VOCABULARY MISSING OR UNREADABLE:", vocab_path, exc)
+        return 2
     files = [p for p in sorted(glob.glob(os.path.join(root, "axisA_*.json")))
              if not any(x in os.path.basename(p) for x in EXCLUDE)]
-    rows = [check_file(p, cutoff) for p in files]
+    rows = [check_file(p, cutoff, vocab) for p in files]
     by_status: dict[str, int] = {}
     for r in rows:
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
     violations = sum(r["violations"] for r in rows)
-    out = {"registry": "docs/757", "cutoff_epoch": cutoff, "cutoff_iso": cfg["cutoff_iso"],
+    unknown = sum(r["unknown_question"] for r in rows)
+    reg_path = os.path.join(R, "comparison_registry_20261120.json")
+    match = None
+    if os.path.exists(reg_path):
+        reg_ids = {e["question_id"] for e in
+                   json.load(open(reg_path, encoding="utf-8"))["entries_detail"]}
+        match = {"registry_ids": sorted(reg_ids), "only_in_vocab": sorted(vocab - reg_ids),
+                 "only_in_registry": sorted(reg_ids - vocab), "equal": reg_ids == vocab}
+    out = {"registry": "docs/765", "cutoff_epoch": cutoff, "cutoff_iso": cfg["cutoff_iso"],
            "mode": "strict" if strict else "warn", "root": root,
+           "vocabulary": sorted(vocab), "vocabulary_vs_registry": match,
            "files_scanned": len(files),
            "by_status": by_status,
            "deltas_total": sum(r["deltas"] for r in rows),
            "deltas_with_identity": sum(r["with_identity"] for r in rows),
+           "unknown_question": unknown,
            "violations": violations, "rows": rows,
            "rule": "a delta node in a file written after the cutoff must carry "
                    "comparison{arm,control,anchor,question_id}, on the node or at file level"}
     if not no_write:
-        json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
-    print("files %d | %s | deltas %d (with identity %d) | violations %d"
+    print("files %d | %s | deltas %d (with identity %d) | violations %d | unknown_question %d"
           % (len(files), by_status, out["deltas_total"], out["deltas_with_identity"],
-             violations))
+             violations, unknown))
     for r in rows:
         if r["status"] == "violation":
             print("  VIOLATION %-52s %d/%d deltas without identity"
@@ -113,7 +151,7 @@ def main() -> int:
     code = exit_code(violations, strict)
     print("mode %s -> exit %d%s" % (out["mode"], code,
                                     "" if strict else " (warn only)"))
-    print("json", OUT if not no_write else "(not written, --no-write)")
+    print("json", out_path if not no_write else "(not written, --no-write)")
     return code
 
 
