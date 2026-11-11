@@ -75,12 +75,16 @@ def exit_code(violations: int, strict: bool) -> int:
 
 def main() -> int:
     strict = "--strict" in sys.argv
-    if os.path.exists(OUT):
+    no_write = "--no-write" in sys.argv
+    root = R
+    if "--root" in sys.argv:
+        root = sys.argv[sys.argv.index("--root") + 1]
+    if not no_write and os.path.exists(OUT):
         print("REFUSING to overwrite", OUT)
         return 2
     cfg = json.load(open(CFG, encoding="utf-8"))
     cutoff = float(cfg["cutoff_epoch"])
-    files = [p for p in sorted(glob.glob(os.path.join(R, "axisA_*.json")))
+    files = [p for p in sorted(glob.glob(os.path.join(root, "axisA_*.json")))
              if not any(x in os.path.basename(p) for x in EXCLUDE)]
     rows = [check_file(p, cutoff) for p in files]
     by_status: dict[str, int] = {}
@@ -88,14 +92,16 @@ def main() -> int:
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
     violations = sum(r["violations"] for r in rows)
     out = {"registry": "docs/757", "cutoff_epoch": cutoff, "cutoff_iso": cfg["cutoff_iso"],
-           "mode": "strict" if strict else "warn", "files_scanned": len(files),
+           "mode": "strict" if strict else "warn", "root": root,
+           "files_scanned": len(files),
            "by_status": by_status,
            "deltas_total": sum(r["deltas"] for r in rows),
            "deltas_with_identity": sum(r["with_identity"] for r in rows),
            "violations": violations, "rows": rows,
            "rule": "a delta node in a file written after the cutoff must carry "
                    "comparison{arm,control,anchor,question_id}, on the node or at file level"}
-    json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if not no_write:
+        json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     print("files %d | %s | deltas %d (with identity %d) | violations %d"
           % (len(files), by_status, out["deltas_total"], out["deltas_with_identity"],
@@ -106,8 +112,8 @@ def main() -> int:
                   % (r["file"], r["violations"], r["deltas"]))
     code = exit_code(violations, strict)
     print("mode %s -> exit %d%s" % (out["mode"], code,
-                                    "" if strict else " (warn only, two rounds)"))
-    print("json", OUT)
+                                    "" if strict else " (warn only)"))
+    print("json", OUT if not no_write else "(not written, --no-write)")
     return code
 
 

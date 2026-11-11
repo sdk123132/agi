@@ -75,3 +75,20 @@ def test_warn_mode_never_fails_the_build():
     assert chk.exit_code(5, strict=False) == 0
     assert chk.exit_code(5, strict=True) == 1
     assert chk.exit_code(0, strict=True) == 0
+
+
+def test_cli_strict_fails_on_violation(tmp_path, monkeypatch):
+    write(tmp_path, "axisA_new.json",
+          {"family": "sparse_8", "bands": [band(0.05)]}, 2_100_000_000.0)
+    monkeypatch.setattr(sys, "argv",
+                        ["prog", "--root", str(tmp_path), "--strict", "--no-write"])
+    assert chk.main() == 1
+
+
+def test_cli_strict_passes_when_compliant(tmp_path, monkeypatch):
+    write(tmp_path, "axisA_new.json",
+          {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05)]},
+          2_100_000_000.0)
+    monkeypatch.setattr(sys, "argv",
+                        ["prog", "--root", str(tmp_path), "--strict", "--no-write"])
+    assert chk.main() == 0

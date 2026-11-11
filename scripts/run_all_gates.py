@@ -11,9 +11,11 @@ mistake of checking three and assuming the rest.
 3. the numbers printed in ``docs/04`` still match ``summary.json``;
 4. the registered artifacts (world contract, baseline controllers, registered
    results) have not silently drifted;
-5. the harness scripts themselves import cleanly.
+5. the harness scripts themselves import cleanly;
+6. every axis-A result written after the identity cutoff carries `comparison{arm, control,
+   anchor, question_id}` (docs/757 warned for two rounds; docs/761 made it strict).
 
-Exit code is 0 only when all five pass.
+Exit code is 0 only when all of them pass.
 
 AL122/F182: the registered gate prints "digests: N cached, M computed" and this
 runner used to echo only the last two lines, which are exactly the cache line and
@@ -69,6 +71,10 @@ def main() -> int:
         ("tests", [PYTHON, "-m", "pytest", "-q"]),
         ("doc numbers", [PYTHON, "scripts/check_doc_numbers.py"]),
         ("registered artifacts", [PYTHON, "scripts/check_registered.py"]),
+        # docs/761: warn mode ran its two rounds (docs/757, docs/758).  --no-write because the
+        # checker's JSON is append-only and a gate must judge, not write.
+        ("axis-A identity", [PYTHON, "scripts/axisA_identity_check.py", "--strict",
+                              "--no-write"]),
     ]
     if not args.skip_replay:
         checks.insert(1, ("replay", [PYTHON, "scripts/replay_event_log.py"]))
