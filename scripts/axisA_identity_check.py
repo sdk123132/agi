@@ -70,6 +70,25 @@ def values_ok(comp, anchors) -> bool:
     return ok_anchor and ok_blocks
 
 
+def seed_blocks(data):
+    """docs/773: the block count the run actually used, if the file records it.
+
+    Two shapes exist in this repository: a dict with a `blocks` field (recent runs) and a list
+    of per-life rows with a `block` field (the 739 batch).  Anything else is unverifiable
+    rather than wrong.
+    """
+    sr = data.get("seed_rows") if isinstance(data, dict) else None
+    if isinstance(sr, dict):
+        b = sr.get("blocks")
+        if isinstance(b, int) and not isinstance(b, bool):
+            return b
+        return None
+    if isinstance(sr, list) and sr and all(isinstance(r, dict) for r in sr):
+        vals = {r.get("block") for r in sr if r.get("block") is not None}
+        return len(vals) if vals else None
+    return None
+
+
 def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict:
     name = os.path.basename(path)
     try:
@@ -77,14 +96,17 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
     except Exception as exc:                      # noqa: BLE001 - a scan must not die
         return {"file": name, "status": "parse_error", "error": str(exc),
                 "deltas": 0, "with_identity": 0, "violations": 0,
-                "unknown_question": 0, "bad_value": 0}
+                "unknown_question": 0, "bad_value": 0, "blocks_mismatch": 0,
+                "blocks_unverifiable": 0, "seed_blocks": None}
     nodes = deltas(data)
     if not nodes:
         return {"file": name, "status": "no_deltas", "deltas": 0,
                 "with_identity": 0, "violations": 0, "unknown_question": 0,
-                "bad_value": 0}
+                "bad_value": 0, "blocks_mismatch": 0, "blocks_unverifiable": 0,
+                "seed_blocks": seed_blocks(data)}
     top = data.get("comparison") if isinstance(data, dict) else None
-    with_id = unknown_q = bad_val = 0
+    sb = seed_blocks(data)
+    with_id = unknown_q = bad_val = blocks_mis = unverif = 0
     for n in nodes:
         comp = n.get("comparison")
         if not has_identity(comp):
@@ -95,6 +117,11 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
             unknown_q += 1
         elif not values_ok(comp, anchors):
             bad_val += 1
+        elif comp.get("blocks") is not None and sb is not None and comp["blocks"] != sb:
+            blocks_mis += 1
+        elif comp.get("blocks") is not None and sb is None:
+            unverif += 1
+            with_id += 1          # docs/773: unverifiable is reported, not a violation
         else:
             with_id += 1
     grandfathered = os.path.getmtime(path) < cutoff_epoch
@@ -102,7 +129,9 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
     return {"file": name, "status": ("grandfathered" if grandfathered else
                                      "ok" if violations == 0 else "violation"),
             "deltas": len(nodes), "with_identity": with_id, "violations": violations,
-            "unknown_question": unknown_q, "bad_value": bad_val}
+            "unknown_question": unknown_q, "bad_value": bad_val,
+            "blocks_mismatch": blocks_mis, "blocks_unverifiable": unverif,
+            "seed_blocks": sb}
 
 
 def exit_code(violations: int, strict: bool) -> int:
@@ -144,6 +173,9 @@ def main() -> int:
     violations = sum(r["violations"] for r in rows)
     unknown = sum(r["unknown_question"] for r in rows)
     bad_val = sum(r["bad_value"] for r in rows)
+    blocks_mis = sum(r["blocks_mismatch"] for r in rows)
+    unverif = sum(r["blocks_unverifiable"] for r in rows)
+    with_sb = sum(1 for r in rows if r.get("seed_blocks") is not None)
     device_anchors = None
     try:
         sys.path.insert(0, ROOT)
@@ -172,6 +204,9 @@ def main() -> int:
            "deltas_with_identity": sum(r["with_identity"] for r in rows),
            "unknown_question": unknown,
            "bad_value": bad_val,
+           "blocks_mismatch": blocks_mis,
+           "blocks_unverifiable": unverif,
+           "files_with_seed_blocks": with_sb,
            "violations": violations, "rows": rows,
            "rule": "a delta node in a file written after the cutoff must carry "
                    "comparison{arm,control,anchor,question_id}, on the node or at file level"}
@@ -179,9 +214,10 @@ def main() -> int:
         json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     print("files %d | %s | deltas %d (with identity %d) | violations %d | "
-          "unknown_question %d | bad_value %d"
+          "unknown_question %d | bad_value %d | blocks_mismatch %d | unverifiable %d | "
+          "files with seed_blocks %d"
           % (len(files), by_status, out["deltas_total"], out["deltas_with_identity"],
-             violations, unknown, bad_val))
+             violations, unknown, bad_val, blocks_mis, unverif, with_sb))
     for r in rows:
         if r["status"] == "violation":
             print("  VIOLATION %-52s %d/%d deltas without identity"
