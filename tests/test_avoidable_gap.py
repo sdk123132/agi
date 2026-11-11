@@ -31,5 +31,19 @@ def test_unknown_id_is_reported(tmp_path):
 def test_none_and_known_ids_pass(tmp_path):
     p_none = make(tmp_path, "901_预注册_a.md", "gaps_considered: none\n")
     p_ids = make(tmp_path, "902_预注册_b.md", "gaps_considered: C01, C02\n")
-    assert ag.check_doc(p_none, {"C01", "C02"})["status"] == "ok"
-    assert ag.check_doc(p_ids, {"C01", "C02"})["status"] == "ok"
+    kw = {"C01": ["恒等式"], "C02": ["Brier"]}
+    assert ag.check_doc(p_none, {"C01", "C02"}, kw)["status"] == "ok"
+    assert ag.check_doc(p_ids, {"C01", "C02"}, kw)["status"] == "violation"  # no keywords
+
+
+def test_keyword_missing_is_reported(tmp_path):
+    p = make(tmp_path, "903_预注册_c.md",
+             "gaps_considered: C02\n\n本文只谈别的。\n")
+    row = ag.check_doc(p, {"C02"}, {"C02": ["Brier", "逐命"]})
+    assert row["status"] == "violation" and any("keyword_missing" in v for v in row["violations"])
+
+
+def test_keyword_present_passes(tmp_path):
+    p = make(tmp_path, "904_预注册_d.md",
+             "gaps_considered: C02\n\n本文讨论逐命 Brier 的差别。\n")
+    assert ag.check_doc(p, {"C02"}, {"C02": ["Brier", "逐命"]})["status"] == "ok"

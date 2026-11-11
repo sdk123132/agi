@@ -54,6 +54,29 @@ P7 = {"claim": "within sparse_8 the L24 Brier advantage scales with the fit-band
              "as a threshold clause because the four points are no longer monotone and the "
              "margin was 0.00027"}
 
+# docs/812: one keyword group per claim, so citing an id without touching its topic is visible.
+KEYWORDS = {
+    "the transport miss is the fit-band arm gap": ["恒等式", "运输", "带差"],
+    "the per-life Brier gate can be violated": ["Brier", "逐命", "违"],
+    "the sign flips with the fitting half": ["符号", "翻转", "两半"],
+    "a ladder judged by ordering point estimates": ["阶梯", "排序", "判据"],
+    "on a new band pair all three rungs clear": ["三级", "新带", "过门"],
+    "three band pairs share the sign": ["三对带", "可分辨"],
+    "sparse_mid6 has almost no arm gap": ["sparse_mid6", "臂差"],
+    "the advantage crosses family": ["跨族", "臂序"],
+    "no decision value": ["选臂率", "常数", "决策"],
+    "a single threshold on E20 is harmful": ["阈值", "E20", "反向"],
+    "the sign of which arm is better is learnable": ["准确率", "收益"],
+}
+P7_KEYWORDS = ["P7", "臂差", "阈值"]
+
+
+def keywords_for(text: str) -> list:
+    for prefix, words in KEYWORDS.items():
+        if text.startswith(prefix):
+            return words
+    return []
+
 
 def gap_for(text: str) -> str | None:
     for prefix, gap in GAPS.items():
@@ -85,8 +108,10 @@ def main() -> int:
     rows.append(dict(P7, missing_prediction=None))
 
     # docs/808: stable ids, assigned by position and never re-used
+    # docs/812: each row also carries the keywords that make a citation checkable
     for i, r in enumerate(rows, 1):
         r["id"] = "C%02d" % i
+        r["keywords"] = P7_KEYWORDS if r["doc"] == "docs/795" else keywords_for(r["claim"])
 
     for r in rows:
         if r["empirical_only"]:

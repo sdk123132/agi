@@ -75,6 +75,9 @@ def main() -> int:
         # checker's JSON is append-only and a gate must judge, not write.
         ("axis-A identity", [PYTHON, "scripts/axisA_identity_check.py", "--strict",
                               "--no-write"]),
+        # docs/812: the claims table expires; warn rounds are over.
+        ("avoidable gaps", [PYTHON, "scripts/avoidable_gap_check.py", "--strict",
+                             "--no-write"]),
     ]
     if not args.skip_replay:
         checks.insert(1, ("replay", [PYTHON, "scripts/replay_event_log.py"]))
