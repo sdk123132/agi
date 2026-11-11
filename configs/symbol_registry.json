@@ -28,6 +28,14 @@
    "canonical": "带内块级标准差（σ_w）",
    "variants": [],
    "note": "分窗口差异达三倍（docs/811）。"
+  },
+  "z": {
+   "canonical": "分位系数：把标准误变成区间半宽的那个乘子",
+   "variants": [
+    {"value": "1.96", "markers": ["Z95", "1.96"], "seen_in": ["src/viability_agi/theory/power.py"]},
+    {"value": "2.571", "markers": ["2.571"], "seen_in": ["docs/811", "docs/815", "docs/823", "docs/833"]}
+   ],
+   "note": "两套取值共存：power.py 默认 1.96，而 811/815/823/833 的脚本用 2.571；同一个 τ 会给出两个地板（docs/831 §4）。"
   }
  }
 }

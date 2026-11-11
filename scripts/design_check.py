@@ -50,6 +50,48 @@ def _load_unrecomputable() -> list[str]:
 
 UNRECOMPUTABLE = _load_unrecomputable()
 
+
+def _registry_symbols() -> set[str]:
+    """docs/834: the symbols a document may declare on a `symbols:` line."""
+    p = Path(__file__).resolve().parent.parent / "configs" / "symbol_registry.json"
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        keys = set(data.get("symbols", {}))
+        if keys:
+            return keys
+    except Exception:
+        pass
+    return {"g", "k", "m", "z", "tau", "sigma"}
+
+
+SYMBOLS = _registry_symbols()
+SYMBOL_ALIASES = {"τ": "tau", "σ": "sigma"}
+FORMULA_HINTS = (r"Var\(", r"sqrt\(", r"SE\(")
+
+
+def _uses_symbols_as_variables(txt: str) -> bool:
+    """A bare mention of `k bands` is prose; `k = 6` or `tau^2/k` is a formula."""
+    if any(re.search(h, txt) for h in FORMULA_HINTS):
+        return True
+    for sym in ("g", "k", "m", "z"):
+        if re.search(r"(?<![A-Za-z])%s\s*[=×*/^²]" % sym, txt):
+            return True
+    for sym in ("τ", "σ"):
+        if re.search(r"%s\s*[=×*/^²]" % sym, txt):
+            return True
+    return False
+
+
+def _symbols_line(txt: str):
+    """Return (found, well_formed, keys)."""
+    hit = re.search(r"^symbols:\s*(.+)$", txt, re.M)
+    if not hit:
+        return False, False, []
+    parts = [p.strip() for p in re.split(r"[,，]", hit.group(1)) if p.strip()]
+    if not parts or any("=" not in p for p in parts):
+        return True, False, []
+    return True, True, [p.split("=", 1)[0].strip() for p in parts]
+
 FORBIDDEN_DIRECTION = [
     (r"CI\s*不含\s*0", "direction-blind: write 'lower bound > 0' (or 'upper bound < 0') instead"),
     (r"(?<![\w>])差\s*[≥>=]+\s*0?\.\d+", "direction-blind gap threshold: state which sign counts as support"),
@@ -167,6 +209,22 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
             out.append(("CITE-UNRECOMPUTABLE",
                         "cites docs/%s with a distribution claim; say `不可复算（块级向量未落盘）`"
                         % ",".join(cites), 0, ""))
+    # docs/834: from 834 on, a document that uses a registered symbol as a variable must
+    # declare it, because docs/827 lost a criterion to `g` meaning two different things.
+    if m and int(m.group(1)) >= 834 and _uses_symbols_as_variables(txt):
+        found, ok, keys = _symbols_line(txt)
+        if not found:
+            out.append(("SYMBOLS-LINE",
+                        "uses registered symbols in a formula but carries no `symbols:` line "
+                        "(see configs/symbol_registry.json)", 0, ""))
+        elif not ok:
+            out.append(("SYMBOLS-LINE",
+                        "`symbols:` must be comma-separated key=definition pairs", 0, ""))
+        else:
+            bad = [k2 for k2 in keys if SYMBOL_ALIASES.get(k2, k2) not in SYMBOLS]
+            if bad:
+                out.append(("SYMBOLS-LINE",
+                            "unknown key(s) in `symbols:`: " + ",".join(bad), 0, ""))
     return out
 
 

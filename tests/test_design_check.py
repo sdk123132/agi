@@ -97,3 +97,37 @@ def test_history_is_exempt(tmp_path):
     p = make(tmp_path, "827_结果_x.md",
              "theory_id: none\n\n引用 docs/791 的中位数。\n")
     assert cite_issues(p) == []
+
+def symbol_issues(path: Path) -> list:
+    return [issue for issue in design_check.check(path) if issue[0] == "SYMBOLS-LINE"]
+
+
+def test_formula_without_symbols_line_fails(tmp_path):
+    """docs/834: a new document that writes tau^2/k must say what tau and k are."""
+    p = make(tmp_path, "834_预注册_x.md",
+             "theory_id: none\n\n方差是 τ²/k + σ²/(k·m)。\n")
+    assert len(symbol_issues(p)) == 1
+
+
+def test_formula_with_symbols_line_passes(tmp_path):
+    p = make(tmp_path, "834_预注册_y.md",
+             "theory_id: none\n\nsymbols: τ=带间SD, σ=带内SD, k=条带数, m=每带块数\n\n"
+             "方差是 τ²/k + σ²/(k·m)。\n")
+    assert symbol_issues(p) == []
+
+
+def test_unknown_symbol_key_fails(tmp_path):
+    p = make(tmp_path, "834_预注册_z.md",
+             "theory_id: none\n\nsymbols: w=某个没登记的量, k=条带数\n\n方差是 τ²/k。\n")
+    assert len(symbol_issues(p)) == 1
+
+
+def test_prose_mention_is_not_a_formula(tmp_path):
+    p = make(tmp_path, "834_预注册_w.md",
+             "theory_id: none\n\n这轮用了六个条带，也就是 k 条带。\n")
+    assert symbol_issues(p) == []
+
+
+def test_old_documents_are_exempt(tmp_path):
+    p = make(tmp_path, "833_结果_x.md", "theory_id: none\n\n方差是 τ²/k。\n")
+    assert symbol_issues(p) == []
