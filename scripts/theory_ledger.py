@@ -86,22 +86,66 @@ def judge(rows: list[dict]) -> list[dict]:
 
 
 def main() -> int:
-    if os.path.exists(OUT):
-        print("REFUSING to overwrite", OUT)
+    out_path = OUT
+    if "--out" in sys.argv:
+        out_path = sys.argv[sys.argv.index("--out") + 1]
+    if os.path.exists(out_path):
+        print("REFUSING to overwrite", out_path)
         return 2
     rows = judge(check_predictions())
-    failed = [r["id"] for r in rows if not r["ok"]]
-    out = {"registry": "docs/743", "checks": rows, "failed": failed,
+
+    # docs/748 showed P5 compares a quantity with itself; docs/797 applies the registration.
+    reclass = {}
+    try:
+        reclass = json.load(open(os.path.join(ROOT, "configs", "theory_ledger_reclass.json"),
+                                 encoding="utf-8"))["entries"]
+    except Exception:                              # noqa: BLE001 - optional
+        reclass = {}
+    for r in rows:
+        r["status"] = reclass.get(r["id"], {}).get("status", "prediction")
+
+    # docs/796 judged P7; it enters as a status, not as a reproduction check.
+    p7_path = os.path.join(ROOT, "results", "theory_p7_judgement_20261120.json")
+    if os.path.exists(p7_path):
+        j = json.load(open(p7_path, encoding="utf-8"))
+        bound = ("< 0.004" if j["clause"] == "low_gap"
+                 else "[0.004, 0.015] and >= MDE" if j["clause"] == "high_gap"
+                 else "grey zone: no prediction")
+        rows.append({"id": "P7_resolvability_scaling",
+                     "prediction": "within sparse_8: g >= 0.060 -> delta in [0.004, 0.015] "
+                                   "and >= MDE; g <= 0.045 -> delta < 0.004",
+                     "predicted": bound,
+                     "clause": j["clause"], "fit_gap": j["fit_gap"],
+                     "observed": j["delta"], "mde": j["mde"],
+                     "ok": j["verdict"] == "p7_holds",
+                     "status": ("holds_threshold_only" if j["verdict"] == "p7_holds"
+                                else j["verdict"]),
+                     "monotone_in_gap": j["monotone_in_gap"],
+                     "inversions": len(j["inversions"]),
+                     "source": "docs/795, docs/796"})
+
+    # a drift check only applies to entries that were ever meant to keep reproducing
+    falsifiable = [r for r in rows if r["status"] == "prediction"]
+    failed = [r["id"] for r in falsifiable if not r["ok"]]
+    counts = {"falsifiable_entries": len(falsifiable),
+              "falsifiable_holding": sum(1 for r in falsifiable if r["ok"]),
+              "definitional": sum(1 for r in rows if r["status"] == "definitional"),
+              "threshold_only": sum(1 for r in rows if r["status"] == "holds_threshold_only")}
+    out = {"registry": "docs/797", "checks": rows, "failed": failed, "counts": counts,
            "verdict": "all_predictions_hold" if not failed else "prediction_drift",
            "rule": "a theory prediction that stops reproducing blocks new rollups; a claim "
-                   "without a theory id and a verification document does not enter one"}
-    json.dump(out, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                   "without a theory id and a verification document does not enter one; "
+                   "definitional and threshold-only entries are recorded but never counted "
+                   "as verified predictions"}
+    json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     for r in rows:
-        print("%-24s predicted %-8s observed %-8s %s"
-              % (r["id"], r["predicted"], r["observed"], "ok" if r["ok"] else "DRIFT"))
+        print("%-24s %-22s predicted %-18s observed %-10s %s"
+              % (r["id"], r["status"], str(r["predicted"])[:18], str(r.get("observed"))[:10],
+                 "ok" if r["ok"] else "DRIFT/NO"))
+    print("counts", counts, "| failed", failed or "none")
     print("verdict:", out["verdict"])
-    print("json", OUT)
+    print("json", out_path)
     return 0 if not failed else 1
 
 
