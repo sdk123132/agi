@@ -97,13 +97,16 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
         return {"file": name, "status": "parse_error", "error": str(exc),
                 "deltas": 0, "with_identity": 0, "violations": 0,
                 "unknown_question": 0, "bad_value": 0, "blocks_mismatch": 0,
-                "blocks_unverifiable": 0, "seed_blocks": None}
+                "blocks_unverifiable": 0, "seed_blocks": None,
+                "missing_seed_rows": 0, "has_seed_rows": False}
     nodes = deltas(data)
+    has_sr = isinstance(data.get("seed_rows"), (dict, list)) if isinstance(data, dict) else False
     if not nodes:
         return {"file": name, "status": "no_deltas", "deltas": 0,
                 "with_identity": 0, "violations": 0, "unknown_question": 0,
                 "bad_value": 0, "blocks_mismatch": 0, "blocks_unverifiable": 0,
-                "seed_blocks": seed_blocks(data)}
+                "seed_blocks": seed_blocks(data), "missing_seed_rows": 0,
+                "has_seed_rows": has_sr}
     top = data.get("comparison") if isinstance(data, dict) else None
     sb = seed_blocks(data)
     with_id = unknown_q = bad_val = blocks_mis = unverif = 0
@@ -131,7 +134,9 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
             "deltas": len(nodes), "with_identity": with_id, "violations": violations,
             "unknown_question": unknown_q, "bad_value": bad_val,
             "blocks_mismatch": blocks_mis, "blocks_unverifiable": unverif,
-            "seed_blocks": sb}
+            "seed_blocks": sb, "has_seed_rows": has_sr,
+            # docs/777: reported, not a violation this round
+            "missing_seed_rows": 0 if (grandfathered or has_sr) else 1}
 
 
 def exit_code(violations: int, strict: bool) -> int:
@@ -176,6 +181,8 @@ def main() -> int:
     blocks_mis = sum(r["blocks_mismatch"] for r in rows)
     unverif = sum(r["blocks_unverifiable"] for r in rows)
     with_sb = sum(1 for r in rows if r.get("seed_blocks") is not None)
+    missing_sr = sum(r.get("missing_seed_rows", 0) for r in rows)
+    with_sr = sum(1 for r in rows if r.get("has_seed_rows"))
     device_anchors = None
     try:
         sys.path.insert(0, ROOT)
@@ -207,6 +214,8 @@ def main() -> int:
            "blocks_mismatch": blocks_mis,
            "blocks_unverifiable": unverif,
            "files_with_seed_blocks": with_sb,
+           "missing_seed_rows": missing_sr,
+           "files_with_seed_rows": with_sr,
            "violations": violations, "rows": rows,
            "rule": "a delta node in a file written after the cutoff must carry "
                    "comparison{arm,control,anchor,question_id}, on the node or at file level"}
@@ -215,9 +224,10 @@ def main() -> int:
 
     print("files %d | %s | deltas %d (with identity %d) | violations %d | "
           "unknown_question %d | bad_value %d | blocks_mismatch %d | unverifiable %d | "
-          "files with seed_blocks %d"
+          "seed_rows %d/%d (missing %d)"
           % (len(files), by_status, out["deltas_total"], out["deltas_with_identity"],
-             violations, unknown, bad_val, blocks_mis, unverif, with_sb))
+             violations, unknown, bad_val, blocks_mis, unverif, with_sr, len(rows),
+             missing_sr))
     for r in rows:
         if r["status"] == "violation":
             print("  VIOLATION %-52s %d/%d deltas without identity"
