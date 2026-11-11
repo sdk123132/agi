@@ -63,11 +63,29 @@ def find_summaries(obj, path="", depth=0) -> list[dict]:
     return out
 
 
-def vector_of(doc: dict) -> list | None:
-    for k in VECTOR_KEYS:
-        v = doc.get(k)
-        if isinstance(v, list) and all(isinstance(x, (int, float)) for x in v):
-            return v
+def iter_scopes(doc: dict):
+    """Pre-order walk yielding every dict in the file (root first, document order).
+
+    docs/820's contract places the vector at *file* level ("同文件存在 block_values
+    … 且 len == D['blocks']"); the original implementation only looked at the root,
+    which flagged results that carry the vector nested next to the summary it
+    belongs to (rsi_probe_*_20261121.json P1/P3/R2/R3). Depth of the vector is
+    unconstrained by the contract; length is checked per summary by the caller.
+    """
+    stack = [doc]
+    while stack:
+        d = stack.pop(0)
+        yield d
+        stack.extend(v for v in d.values() if isinstance(v, dict))
+
+
+def vector_of(doc: dict, blocks: int | None = None) -> list | None:
+    for scope in iter_scopes(doc):
+        for k in VECTOR_KEYS:
+            v = scope.get(k)
+            if (isinstance(v, list) and all(isinstance(x, (int, float)) for x in v)
+                    and (blocks is None or len(v) == blocks)):
+                return v
     return None
 
 
@@ -88,7 +106,12 @@ def check(results_dir: str, legacy: frozenset = LEGACY) -> dict:
         files += 1
         vec = vector_of(doc)
         for s in summaries:
-            if vec is not None and len(vec) == s["blocks"]:
+            # docs/820: ok needs a vector *in the file* whose length matches THIS
+            # summary's blocks; when the root-level vector (if any) disagrees we
+            # still accept a file-level match at any depth, per the contract text.
+            v = vec if (vec is not None and len(vec) == s["blocks"]) \
+                else vector_of(doc, s["blocks"])
+            if v is not None:
                 status = "ok"
             elif name in legacy:
                 status = "legacy"
@@ -96,7 +119,7 @@ def check(results_dir: str, legacy: frozenset = LEGACY) -> dict:
                 status = "violation"
             counts[status] += 1
             rows.append({"file": name, "path": s["path"], "blocks": s["blocks"],
-                         "vector_len": None if vec is None else len(vec), "status": status})
+                         "vector_len": None if v is None else len(v), "status": status})
     return {"files": files, "rows": rows, "counts": counts,
             "legacy_frozen": sorted(legacy), "results_dir": results_dir}
 

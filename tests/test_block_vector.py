@@ -81,3 +81,38 @@ def test_median_with_vector_passes(tmp_path):
     res = check(str(tmp_path))
     assert res["counts"]["ok"] == 1
     assert res["counts"]["violation"] == 0
+
+
+def test_vector_inside_summary_dict_passes(tmp_path):
+    """docs/820 says the vector must exist *in the file*; rsi_probe_*_20261121.json
+    stores block_values inside the summary node itself, which the root-only lookup
+    could not see."""
+    write(tmp_path, "new_run_20261121.json",
+          {"P1": dict(summary(25), block_values=[0.001 * i for i in range(25)])})
+    res = check(str(tmp_path))
+    assert res["counts"]["ok"] == 1
+    assert res["counts"]["violation"] == 0
+
+
+def test_vector_sibling_of_nested_summary_passes(tmp_path):
+    write(tmp_path, "new_run_20261121.json",
+          {"sec": {"R2": summary(25), "block_values": [0.001 * i for i in range(25)]}})
+    res = check(str(tmp_path))
+    assert res["counts"]["ok"] == 1
+    assert res["counts"]["violation"] == 0
+
+
+def test_nested_vector_wrong_length_is_violation(tmp_path):
+    write(tmp_path, "new_run_20261121.json",
+          {"sec": {"R2": dict(summary(25), block_values=[0.001 * i for i in range(24)])}})
+    res = check(str(tmp_path))
+    assert res["counts"]["violation"] == 1
+
+
+def test_two_summaries_each_get_their_own_length(tmp_path):
+    write(tmp_path, "new_run_20261121.json",
+          {"a": dict(summary(24), block_values=[0.001 * i for i in range(24)]),
+           "b": dict(summary(25), block_values=[0.001 * i for i in range(25)])})
+    res = check(str(tmp_path))
+    assert res["counts"]["ok"] == 2
+    assert res["counts"]["violation"] == 0
