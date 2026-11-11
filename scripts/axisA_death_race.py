@@ -42,7 +42,7 @@ from scripts.l2real_neural_transfer import HORIZON, THETA  # noqa: E402
 from viability_agi.environment import Action, ViabilityEnv  # noqa: E402
 from viability_agi.perturbations import transfer_world  # noqa: E402
 
-BAND = 1850000
+BAND = int(os.environ.get("AXIS_BAND", "1850000"))
 SEEDS = 200
 FAMILIES = ["sparse_short5", "sparse_short6", "sparse_8"]
 ARMS = ("A", "B")
@@ -121,6 +121,32 @@ def boot_ci(diffs: np.ndarray, rng: np.random.Generator) -> list[float]:
             round(float(np.percentile(means, 97.5)), 4)]
 
 
+def rescue_block(frows: list[dict]) -> dict:
+    """docs/864 Q1: the lives that never ate in A but did eat in B.
+
+    Their B-arm first-meal step says whether the bearing simply fed them inside the
+    15-step window (mechanical) or whether the override bent the whole later trajectory.
+    """
+    steps = [r["arms"]["B"]["first_meal_step"] for r in frows
+             if r["arms"]["A"]["first_meal_step"] is None
+             and r["arms"]["B"]["first_meal_step"] is not None]
+    lost = [r["arms"]["A"]["first_meal_step"] for r in frows
+            if r["arms"]["A"]["first_meal_step"] is not None
+            and r["arms"]["B"]["first_meal_step"] is None]
+    out = {"n": len(steps), "steps": sorted(steps), "lost": len(lost),
+           "inside_window": int(sum(1 for x in steps if x <= K)),
+           "median": float(statistics.median(steps)) if steps else None,
+           "p25": float(np.percentile(steps, 25)) if steps else None,
+           "p75": float(np.percentile(steps, 75)) if steps else None}
+    if len(steps) < 10:
+        out["judgement"] = "too_few"
+    elif out["median"] <= K:
+        out["judgement"] = "window_fed"
+    else:
+        out["judgement"] = "beyond_window"
+    return out
+
+
 def main() -> int:
     out_path = os.path.join(ROOT, "results",
                             "axisA_death_race_20261121%s.json" % os.environ.get("AXIS_TAG", ""))
@@ -179,7 +205,7 @@ def main() -> int:
             "spawn_mean": round(float(np.mean([r["arms"]["A"]["spawn"] for r in frows])), 4),
             "dose_overrides": over, "dose_rate": round(dose, 4),
             "lives_touched": int(sum(1 for r in frows if r["arms"]["B"]["overrides"])),
-            "delta": {"mean": round(float(diffs.mean()), 4),
+            "rescue": rescue_block(frows),            "delta": {"mean": round(float(diffs.mean()), 4),
                       "ci95": boot_ci(diffs, rng),
                       "blocks": len(blocks), "block_values": [round(x, 4) for x in blocks],
                       "mde": 0.05},
