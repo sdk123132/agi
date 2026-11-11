@@ -151,7 +151,10 @@ def main() -> int:
             entry["death_step_median"][x] = float(statistics.median(ds)) if ds else None
             entry["dose"][x] = round(sum(r["arms"][x]["overrides"] for r in fr) / (n * K), 4)
         for label, arm in (("C_minus_A", "C"), ("B_minus_A", "B")):
-            d = np.array([died(r["arms"][arm], CUT) - died(r["arms"]["A"], CUT) for r in fr],
+            # docs/868: the pre-registered convention is delta = control - arm (positive = the arm
+            # kills fewer lives early), the same as docs/860.  The first run of this script had
+            # the difference inverted, which made the oracle arm read as harmful.
+            d = np.array([died(r["arms"]["A"], CUT) - died(r["arms"][arm], CUT) for r in fr],
                          dtype=float)
             mean, ci = boot(d, rng)
             blocks = [float(d[i:i + BLOCK].mean()) for i in range(0, n, BLOCK)]
