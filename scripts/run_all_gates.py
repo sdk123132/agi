@@ -81,6 +81,8 @@ def main() -> int:
         # docs/820: a block-level mean without its block vector can never be rechecked.
         ("block vectors", [PYTHON, "scripts/block_vector_check.py", "--strict",
                              "--no-write"]),
+        # docs/846: the symbol scan stops warning and starts failing from document 846 on.
+        ("symbols", [PYTHON, "scripts/symbol_scan.py", "--strict", "--no-write"]),
     ]
     if not args.skip_replay:
         checks.insert(1, ("replay", [PYTHON, "scripts/replay_event_log.py"]))
