@@ -71,7 +71,9 @@ def main() -> int:
         print(json.dumps(run_one(sys.argv[i + 1], int(sys.argv[i + 2]), sys.argv[i + 3])))
         return 0
 
-    out_path = os.path.join(ROOT, "results", "rsi_probe_certification_20261121.json")
+    out_path = os.path.join(ROOT, "results",
+                            "rsi_probe_certification_20261121%s.json"
+                            % os.environ.get("RSI_TAG", ""))
     if os.path.exists(out_path):
         print("REFUSING to overwrite", out_path)
         return 2

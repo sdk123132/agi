@@ -73,6 +73,10 @@ def band_ranges(text: str) -> list[tuple[int, int]]:
     for line in text.splitlines():
         if not (line.startswith("band_axisA:") or line.startswith("band_rsi:")):
             continue
+        # docs/866: the line also announces the NEXT free window ("下一空窗 NNNNNNN 起").
+        # That number is not a spent band; counting it made the I1 text check fail on its own
+        # bookkeeping annotation.  Cut the annotation, keep the rule.
+        line = line.split("下一空窗")[0]
         for chunk in re.findall(r"\d{6,7}(?:\s*[–-]\s*\d{6,7})?", line):
             parts = re.split(r"\s*[–-]\s*", chunk)
             lo = int(parts[0])
