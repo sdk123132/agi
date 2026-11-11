@@ -34,34 +34,13 @@ P6 = 0.0248
 
 
 def run_life(seed, kw_extra):
-    cfg = transfer_world(FAMILY, seed)
-    kw = dict(theta=dict(THETA), sense_prior=4.0, mark_mode="lo",
-              plan=True, plan_min_lo=True)
-    kw.update(kw_extra)
-    agent = CuriosityAgent(cfg, **kw)
-    agent.reset()
-    env = ViabilityEnv(cfg)
-    obs = env.reset()
-    spawn = min(math.hypot(r.x - obs.position[0], r.y - obs.position[1]) for r in cfg.resources)
-    pos, steps, meals = obs.position, 0, 0
-    last = None
-    while steps < HORIZON and obs.alive:
-        a = agent.act(obs)
-        r = env.step(a)
-        agent.learn_step(a, r.info, r.observation)
-        pos = r.observation.position
-        obs = r.observation
-        steps += 1
-        if float(r.info.get("energy_gained", 0.0) or 0.0) > 0:
-            meals += 1
-        if steps in ANCHORS:
-            last = {"anchor": steps, "E20": obs.energy, "M20": float(meals),
-                    "C20": float(len(agent.obs_cells))}
-    alive = int(steps >= HORIZON and obs.alive)
-    # docs/850: steps was always computed and then dropped at the return.  Keeping it, plus the
-    # death step it implies, makes early mortality measurable without touching any statistic.
-    return {"alive": alive, "spawn": spawn, "last": last, "steps": steps,
-            "death_step": None if alive else steps}
+    """docs/854: one implementation only.  The body lives in
+    scripts/causal_scm_ablate_run.run_life_in, which is what run_jobs uses; this wrapper keeps
+    the old call path alive.  The import is deliberately lazy: ablate_run imports ANCHORS/ARMS
+    from this module at load time, so a top-level import here would be circular.
+    """
+    from scripts.causal_scm_ablate_run import run_life_in
+    return run_life_in(FAMILY, seed, kw_extra)
 
 
 def cell(args):
