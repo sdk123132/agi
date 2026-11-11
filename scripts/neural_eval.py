@@ -21,8 +21,10 @@ import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+from scripts.ctr_approach_gate import ApproachGateController  # noqa: E402
 from viability_agi.environment import ViabilityEnv  # noqa: E402
 from viability_agi.episode import make_world, run_episode  # noqa: E402
 from viability_agi.event_log import JsonlEventLog  # noqa: E402
@@ -76,7 +78,7 @@ def accumulate_ledger_telemetry(agent, telemetry: dict) -> None:
             entry["redeemed"] += 1
 
 
-def run_condition(agent, condition: str, seeds, out: Path, horizon: int, world_family=None, semantic: SemanticPriorInjector | None = None, ledger_telemetry: dict | None = None) -> dict:
+def run_condition(agent, condition: str, seeds, out: Path, horizon: int, world_family=None, semantic: SemanticPriorInjector | None = None, ledger_telemetry: dict | None = None, approach_gate: bool = False, approach_gate_mode: str = "forage", approach_gate_energy_frac: float = 0.3) -> dict:
     family = None if world_family is not None else get_family(condition)
     records = []
     for seed in seeds:
@@ -123,8 +125,23 @@ def run_condition(agent, condition: str, seeds, out: Path, horizon: int, world_f
             )
         log_path = out / f"{condition}_{seed}.jsonl"
         log = JsonlEventLog(log_path, agent_id=log_path.stem)
+        controller = agent
+        if approach_gate:
+            # docs/64 draft: deterministic action post-processor; the C-TR
+            # weights / proposal / veto are untouched, only the forage call is
+            # gated on being within interaction radius (else move toward it).
+            fallback = None
+            if approach_gate_mode == "reflex_fallback":
+                fallback = lambda o: agent.actions[reflex_action(_encode(o))]  # noqa: E731
+            controller = ApproachGateController(
+                agent, config.interaction_radius, config.max_move_distance,
+                mode=approach_gate_mode,
+                max_energy=config.max_energy,
+                energy_frac=approach_gate_energy_frac,
+                fallback_act=fallback,
+            )
         result = run_episode(
-            ViabilityEnv(config), agent, horizon, log,
+            ViabilityEnv(config), controller, horizon, log,
             perturbation=perturbation, **family_fields,
         )
         if not log.verify():
@@ -180,6 +197,29 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=300)
     parser.add_argument("--device", default="cuda" if __import__("torch").cuda.is_available() else "cpu")
     parser.add_argument("--policy", choices=["constraint", "plan", "reflex", "random", "b1"], default="constraint")
+    parser.add_argument(
+        "--approach-gate",
+        action="store_true",
+        help="docs/64 draft (C-TR+AG arm): wrap the C-TR action so forage is only "
+        "taken when the nearest visible resource is within interaction radius, "
+        "otherwise move toward it. Default off = bit-for-bit the registered C-TR.",
+    )
+    parser.add_argument(
+        "--approach-gate-mode",
+        choices=("forage", "always", "path", "reflex_fallback"),
+        default="forage",
+        help="docs/64/69/71: 'forage' = AG (only when the agent wants to forage); "
+        "'always' = move toward a visible out-of-range resource regardless of the "
+        "agent action, except when a visible hazard is within 2*radius; "
+        "'reflex_fallback' = AG targeting + hand control to the calibrated reflex "
+        "when energy < frac*max and no resource is visible.",
+    )
+    parser.add_argument(
+        "--approach-gate-energy-frac",
+        type=float,
+        default=0.3,
+        help="reflex_fallback mode: fall back to the reflex when energy < frac * max_energy.",
+    )
     parser.add_argument("--no-memory", action="store_true", help="ablation: memoryless desired action")
     parser.add_argument("--plan-depth", type=int, default=None)
     parser.add_argument(
@@ -503,7 +543,7 @@ def main() -> None:
         }
     for condition in conditions:
         if world_family_file is not None:
-            record = run_condition(agent, condition, family_seeds, out, args.horizon, world_family=world_family_file, semantic=semantic, ledger_telemetry=ledger_telemetry)
+            record = run_condition(agent, condition, family_seeds, out, args.horizon, world_family=world_family_file, semantic=semantic, ledger_telemetry=ledger_telemetry, approach_gate=args.approach_gate, approach_gate_mode=args.approach_gate_mode, approach_gate_energy_frac=args.approach_gate_energy_frac)
         else:
             get_family(condition)  # refuse unknown conditions before any episode runs
             # docs/61 replication: n may exceed the registered 80-seed band. The
@@ -515,7 +555,7 @@ def main() -> None:
             # so list(band)[:n] is exactly band_start .. band_start + n - 1.
             band_start = 0 if condition == "clean" else seed_band(condition).start
             seeds = [band_start + index + args.seed_offset for index in range(args.n)]
-            record = run_condition(agent, condition, seeds, out, args.horizon, semantic=semantic, ledger_telemetry=ledger_telemetry)
+            record = run_condition(agent, condition, seeds, out, args.horizon, semantic=semantic, ledger_telemetry=ledger_telemetry, approach_gate=args.approach_gate, approach_gate_mode=args.approach_gate_mode, approach_gate_energy_frac=args.approach_gate_energy_frac)
         summary["conditions"].append(record)
         print(
             f"{condition}: survived {record['survived']}/{record['episodes']}"
@@ -533,6 +573,9 @@ def main() -> None:
     # docs/32 §2.1: the probe-isolation assertion — the model signature is
     # recorded at the start and re-recorded after the last episode; the
     # analysis refuses any pair that differs.
+    summary["protocol"]["approach_gate"] = bool(getattr(args, "approach_gate", False))
+    summary["protocol"]["approach_gate_mode"] = getattr(args, "approach_gate_mode", "forage")
+    summary["protocol"]["approach_gate_energy_frac"] = getattr(args, "approach_gate_energy_frac", 0.3)
     summary["model_signature_end"] = agent.model.signature()
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
 

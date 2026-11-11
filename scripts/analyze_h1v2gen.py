@@ -22,9 +22,9 @@ Seed plan (docs/62 §2, SEGMENT COLUMN AUTHORITATIVE -- see
 results/h1v2gen_seed_check.json): the seven consumed segments are the
 registered segment column; the C-TR implementation offsets are
 segment_start - SEED_BANDS base, which equals the docs/62 offset column for
-six conditions and is 320500 for p_scarcity (the table's offset cell 370000
-is a recorded arithmetic slip; the offset-column segment 420000-421099 stays
-unconsumed). Expected seeds per condition: seg_start .. seg_start + 1099.
+six conditions; p_scarcity actually consumed 420000-421099 (C-TR seed_offset
+370000 + SEED_BANDS base 50000, docs/62 §6) — the table's 370500-371599 cell
+was never consumed. Expected seeds per condition: seg_start .. seg_start + 1099.
 
 Mechanical pre-pairing assertions per condition (any failure exits non-zero
 and writes NOTHING -- docs/32 §3.4 pattern):
@@ -97,7 +97,7 @@ SEGMENTS = {
     "p_vision": (330_700, 331_799),
     "p_hazard": (340_800, 341_899),
     "p_body": (350_900, 351_999),
-    "p_scarcity": (370_500, 371_599),
+    "p_scarcity": (420_000, 421_099),  # §6 actual consumed = offset 370000 + base 50000
 }
 CONDITIONS = tuple(SEGMENTS)
 REGISTERED_N = 1100  # docs/62 §1/§2
@@ -113,7 +113,7 @@ IMPLEMENTED_OFFSETS = {
     "p_vision": 330_000,
     "p_hazard": 340_000,
     "p_body": 350_000,
-    "p_scarcity": 320_500,  # = 370500 - 50000 (adjudication; NOT the slip cell 370000)
+    "p_scarcity": 370_000,  # matches C-TR summary seed_offset (segment 420000-421099, §6)
 }
 DOCS62_OFFSET_COLUMN = {
     "clean": 300_000,
@@ -586,13 +586,11 @@ def main() -> int:
             "20000 resamples, percentile) — never copied"
         ),
         "seed_mapping": (
-            "docs/62 §2 SEGMENT COLUMN AUTHORITATIVE (see "
-            "results/h1v2gen_seed_check.json): consumed segments = the registered "
-            "segment column; C-TR implementation offsets = segment_start − "
-            "SEED_BANDS base, equal to the docs/62 offset column for six "
-            "conditions and 320500 for p_scarcity (the table's 370000 cell is a "
-            "recorded arithmetic slip; the offset-column segment 420000-421099 "
-            "stays unconsumed)"
+            "docs/62 §2 segments for six conditions; p_scarcity actually consumed "
+            "420000-421099 (C-TR seed_offset 370000 + SEED_BANDS base 50000) per "
+            "§6 — the table's 370500-371599 cell was never consumed (stale logs "
+            "there fail hash verification and are ignored). See "
+            "results/h1v2gen_seed_check.json."
         ),
         "scope_note": (
             "docs/62 §4: the seven per-condition three-states ARE the registered "

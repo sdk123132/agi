@@ -40,6 +40,11 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from scripts.episodic_action_engagement_probe import damage_event_count  # noqa: E402
 from scripts.episodic_action_probe import damage_events_per_hundred  # noqa: E402
 from scripts.episodic_cross_world_v4_ablation import perturbed_world as probe_perturbed_world  # noqa: E402
+from scripts.aprime_assertions import (  # noqa: E402
+    reset_assertion,
+    seed_assertion,
+    world_assertion,
+)
 from viability_agi.agents import ReflexController  # noqa: E402
 from viability_agi.environment import ViabilityEnv  # noqa: E402
 from viability_agi.episode import make_world, run_episode  # noqa: E402
@@ -90,9 +95,37 @@ def world_config_sha256(config) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def read_reset_event(path: Path) -> dict | None:
+    """Return the first reset event of an episode log, or None if absent."""
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            if record.get("event_type") == "reset":
+                return record
+    return None
+
+
 def run_aprime_life(condition: str, target_seed: int, horizon: int, out: Path) -> dict:
     """One A' life on ``condition`` target world ``target_seed`` (no memory)."""
     config = eval_world(condition, target_seed)
+    # docs/62 §6 rework ③ -- assertion ② (world construction) + ③ (seed/dir).
+    # ``declared_world`` is a direct make_world/perturbed_world call, so the sha
+    # comparison is NOT circular with ``eval_world`` and catches a hard-coded
+    # construction (the §6 p_hazard defect).
+    declared_world = (
+        make_world(target_seed)
+        if condition == "clean"
+        else perturbed_world(condition, target_seed)
+    )
+    world_assertion(
+        target_seed,
+        condition,
+        world_config_sha256(config),
+        world_config_sha256(declared_world),
+    )
+    seed_assertion(target_seed, out, eval_perturbation(condition))
     env = ViabilityEnv(config)
     # Verbatim mirror of agents.py build_controller("reflex", config).
     controller = ReflexController(
@@ -109,6 +142,18 @@ def run_aprime_life(condition: str, target_seed: int, horizon: int, out: Path) -
         perturbation=eval_perturbation(condition),
     )
     records = log.read()
+
+    # docs/62 §6 rework ③ -- assertion ① (reset perturbation identity). This is
+    # the exact field that was wrong in §6 (every condition logged "p_hazard").
+    reset_event = next(
+        (r for r in records if r.get("event_type") == "reset"), None
+    )
+    if reset_event is None:
+        raise SystemExit(f"reset assertion: no reset event in {path}")
+    reset_assertion(
+        target_seed, reset_event.get("payload", {}), eval_perturbation(condition)
+    )
+
     replay_report = replay(path)
     return {
         "arm": ARM_ID,
@@ -136,6 +181,10 @@ def run_aprime_life(condition: str, target_seed: int, horizon: int, out: Path) -
 
 def run_shard(args) -> int:
     out = Path(args.out)
+    # docs/62 §6 rework ③: fail fast -- before creating anything -- if the
+    # directory's condition, the declared condition, or the shard's first seed
+    # disagree. (run_aprime_life re-asserts per seed; this is the early gate.)
+    seed_assertion(args.target_seed_start, out, eval_perturbation(args.condition))
     out.mkdir(parents=True, exist_ok=True)
     record_path = Path(args.record)
     if record_path.exists():
@@ -230,6 +279,14 @@ def merge(args) -> int:
             raise SystemExit(f"missing episode log {path}")
         if not JsonlEventLog(path).verify():
             raise SystemExit(f"chain re-verification failed for {path}")
+        # docs/62 §6 rework ③: re-verify the reset perturbation identity from the
+        # logged reset event (defense in depth; the shard asserted it already).
+        merged_reset = read_reset_event(path)
+        if merged_reset is None:
+            raise SystemExit(f"merge: no reset event in {path}")
+        reset_assertion(
+            seed, merged_reset.get("payload", {}), eval_perturbation(args.condition)
+        )
         if (index + 1) % 500 == 0:
             print(f"chain re-verification: {index + 1}/{len(expected_seeds)}", flush=True)
 
