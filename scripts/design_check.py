@@ -67,6 +67,24 @@ def _registry_symbols() -> set[str]:
 SYMBOLS = _registry_symbols()
 SYMBOL_ALIASES = {"τ": "tau", "σ": "sigma"}
 FORMULA_HINTS = (r"Var\(", r"sqrt\(", r"SE\(")
+MERGE_HINTS = (r"合并后的?\s*(delta|Δ)", r"pooled\s*(delta|Δ)",
+               r"把[^。\n]{0,24}(delta|Δ)[^。\n]{0,12}合并", r"平均[^。\n]{0,12}(delta|Δ)")
+
+
+def _registry_status() -> dict[str, str]:
+    """docs/842: question_id -> status from the comparison registry."""
+    p = Path(__file__).resolve().parent.parent / "results" / "comparison_registry_20261120.json"
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        out = {}
+        for e in data.get("entries_detail", []):
+            out[e["question_id"]] = e.get("status", "")
+        return out
+    except Exception:
+        return {}
+
+
+REG_STATUS = _registry_status()
 
 
 def _uses_symbols_as_variables(txt: str) -> bool:
@@ -225,6 +243,23 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
             if bad:
                 out.append(("SYMBOLS-LINE",
                             "unknown key(s) in `symbols:`: " + ",".join(bad), 0, ""))
+    # docs/842: a merged delta must name its question and that question must be poolable.
+    # Today the registry has zero poolable questions, so this reads as"no merged delta at all".
+    # 842 and 843 are the rule's own documents: they quote the patterns as examples, so they
+    # are exempt by number (the same shape as the docs/820 legacy list - explicit, not a bypass).
+    if (m and int(m.group(1)) >= 842 and int(m.group(1)) not in (842, 843)
+            and any(re.search(h2, txt) for h2 in MERGE_HINTS)):
+        ids = re.findall(r"Q\d_[a-z0-9_]+", txt)
+        if not ids:
+            out.append(("POOL-CITE",
+                        "merged-delta claim without a question_id; name the Q*_id it mixes",
+                        0, ""))
+        else:
+            bad = [i for i in ids if REG_STATUS.get(i) != "poolable"]
+            if bad:
+                out.append(("POOL-CITE",
+                            "question(s) not poolable in the comparison registry: " + ",".join(bad),
+                            0, ""))
     return out
 
 

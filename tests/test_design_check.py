@@ -1,4 +1,4 @@
-"""Contract tests for docs/749: a pre-registration at or after 749 must name its theory id.
+﻿"""Contract tests for docs/749: a pre-registration at or after 749 must name its theory id.
 
 The rule exists because docs/746 could only measure coverage 0.33 after the fates were known.
 These tests pin the four shapes that must fail, the three that must pass, and the two
@@ -131,3 +131,35 @@ def test_prose_mention_is_not_a_formula(tmp_path):
 def test_old_documents_are_exempt(tmp_path):
     p = make(tmp_path, "833_结果_x.md", "theory_id: none\n\n方差是 τ²/k。\n")
     assert symbol_issues(p) == []
+
+def pool_issues(path: Path) -> list:
+    return [issue for issue in design_check.check(path) if issue[0] == "POOL-CITE"]
+
+
+def test_merged_delta_with_non_poolable_question_fails(tmp_path, monkeypatch):
+    """docs/842: the registry says Q3_tier_4x is comparable, so it may not be summed."""
+    monkeypatch.setattr(design_check, "REG_STATUS", {"Q3_tier_4x": "comparable"})
+    p = make(tmp_path, "844_预注册_x.md",
+             "theory_id: none\n\n把 Q3_tier_4x 的 delta 合并后得到 +0.01。\n")
+    assert len(pool_issues(p)) == 1
+
+
+def test_merged_delta_without_question_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(design_check, "REG_STATUS", {"Q3_tier_4x": "comparable"})
+    p = make(tmp_path, "844_预注册_y.md",
+             "theory_id: none\n\n把三族的 delta 合并后得到 +0.01。\n")
+    assert len(pool_issues(p)) == 1
+
+
+def test_merged_delta_with_poolable_question_passes(tmp_path, monkeypatch):
+    monkeypatch.setattr(design_check, "REG_STATUS", {"Q9_stub": "poolable"})
+    p = make(tmp_path, "844_预注册_z.md",
+             "theory_id: none\n\n把 Q9_stub 的 delta 合并后得到 +0.01。\n")
+    assert pool_issues(p) == []
+
+
+def test_plain_delta_talk_is_not_a_merge_claim(tmp_path, monkeypatch):
+    monkeypatch.setattr(design_check, "REG_STATUS", {"Q3_tier_4x": "comparable"})
+    p = make(tmp_path, "844_预注册_w.md",
+             "theory_id: none\n\nQ3_tier_4x 的两个族 delta 分别是 +0.01 与 +0.02。\n")
+    assert pool_issues(p) == []
