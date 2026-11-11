@@ -16,9 +16,14 @@ IDENT = {"arm": "nearest:0.20+h1.5", "control": "cells", "anchor": 20,
          "question_id": "Q1_adopted_rule_s8"}
 
 
-def write(tmp_path: Path, name: str, payload: dict, mtime: float) -> Path:
+def write(tmp_path: Path, name: str, payload: dict, mtime: float, ledger: bool = True) -> Path:
+    """Write a stub result.  docs/781 made a ledger mandatory, so it is injected by default;
+    the three tests that need its absence pass ledger=False."""
+    data = dict(payload)
+    if ledger and "seed_rows" not in data:
+        data["seed_rows"] = {"blocks": 24, "seeds": 8}
     path = tmp_path / name
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     os.utime(path, (mtime, mtime))
     return path
 
@@ -80,7 +85,8 @@ def test_warn_mode_never_fails_the_build():
 def test_unknown_question_is_a_violation(tmp_path):
     bad = dict(IDENT, question_id="Q9_invented")
     p = write(tmp_path, "axisA_new.json",
-              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)]},
+              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24, "seeds": 8}},
               2_100_000_000.0)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"})
     assert row["violations"] == 1 and row["unknown_question"] == 1
@@ -88,7 +94,8 @@ def test_unknown_question_is_a_violation(tmp_path):
 
 def test_known_question_passes_with_vocabulary(tmp_path):
     p = write(tmp_path, "axisA_new.json",
-              {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05)]},
+              {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24, "seeds": 8}},
               2_100_000_000.0)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"})
     assert row["violations"] == 0 and row["unknown_question"] == 0
@@ -97,7 +104,8 @@ def test_known_question_passes_with_vocabulary(tmp_path):
 def test_unknown_anchor_is_a_violation(tmp_path):
     bad = dict(IDENT, anchor=30)
     p = write(tmp_path, "axisA_new.json",
-              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)]},
+              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24, "seeds": 8}},
               2_100_000_000.0)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
     assert row["violations"] == 1 and row["bad_value"] == 1
@@ -106,7 +114,8 @@ def test_unknown_anchor_is_a_violation(tmp_path):
 def test_string_blocks_is_a_violation(tmp_path):
     bad = dict(IDENT, blocks="24")
     p = write(tmp_path, "axisA_new.json",
-              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)]},
+              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24, "seeds": 8}},
               2_100_000_000.0)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
     assert row["violations"] == 1 and row["bad_value"] == 1
@@ -115,7 +124,8 @@ def test_string_blocks_is_a_violation(tmp_path):
 def test_zero_blocks_is_a_violation(tmp_path):
     bad = dict(IDENT, blocks=0)
     p = write(tmp_path, "axisA_new.json",
-              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)]},
+              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24, "seeds": 8}},
               2_100_000_000.0)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
     assert row["violations"] == 1 and row["bad_value"] == 1
@@ -124,7 +134,8 @@ def test_zero_blocks_is_a_violation(tmp_path):
 def test_valid_anchor_and_blocks_pass(tmp_path):
     good = dict(IDENT, blocks=24)
     p = write(tmp_path, "axisA_new.json",
-              {"family": "sparse_8", "comparison": good, "bands": [band(0.05)]},
+              {"family": "sparse_8", "comparison": good, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24, "seeds": 8}},
               2_100_000_000.0)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
     assert row["violations"] == 0 and row["bad_value"] == 0
@@ -154,9 +165,11 @@ def test_blocks_without_seed_rows_are_unverifiable(tmp_path):
     good = dict(IDENT, blocks=24)
     p = write(tmp_path, "axisA_new.json",
               {"family": "sparse_8", "comparison": good, "bands": [band(0.05)]},
-              2_100_000_000.0)
+              2_100_000_000.0, ledger=False)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
-    assert row["violations"] == 0 and row["blocks_unverifiable"] == 1
+    # blocks cannot be cross-checked, and since docs/781 the missing ledger itself is a violation
+    assert row["blocks_unverifiable"] == 1 and row["blocks_mismatch"] == 0
+    assert row["violations"] == 1 and row["missing_seed_rows"] == 1
 
 
 def test_blocks_match_list_seed_rows(tmp_path):
@@ -170,12 +183,13 @@ def test_blocks_match_list_seed_rows(tmp_path):
     assert row["violations"] == 0 and row["seed_blocks"] == 8
 
 
-def test_missing_seed_rows_is_reported_not_failing(tmp_path):
+def test_missing_seed_rows_is_a_violation(tmp_path):
     p = write(tmp_path, "axisA_new.json",
               {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05)]},
-              2_100_000_000.0)
+              2_100_000_000.0, ledger=False)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
-    assert row["missing_seed_rows"] == 1 and row["violations"] == 0
+    # docs/781: the two rounds of warning are over, a missing ledger now fails the file
+    assert row["missing_seed_rows"] == 1 and row["violations"] == 1
 
 
 def test_seed_rows_present_is_not_flagged(tmp_path):
@@ -190,7 +204,7 @@ def test_seed_rows_present_is_not_flagged(tmp_path):
 def test_history_without_seed_rows_is_exempt(tmp_path):
     p = write(tmp_path, "axisA_old.json",
               {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05)]},
-              1_900_000_000.0)
+              1_900_000_000.0, ledger=False)
     row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
     assert row["missing_seed_rows"] == 0 and row["status"] == "grandfathered"
 
@@ -216,7 +230,8 @@ def test_cli_strict_fails_on_violation(tmp_path, monkeypatch):
 
 def test_cli_strict_passes_when_compliant(tmp_path, monkeypatch):
     write(tmp_path, "axisA_new.json",
-          {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05)]},
+          {"family": "sparse_8", "comparison": IDENT, "bands": [band(0.05)],
+           "seed_rows": {"blocks": 24, "seeds": 8}},
           2_100_000_000.0)
     monkeypatch.setattr(sys, "argv",
                         ["prog", "--root", str(tmp_path), "--strict", "--no-write"])

@@ -128,15 +128,16 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
         else:
             with_id += 1
     grandfathered = os.path.getmtime(path) < cutoff_epoch
-    violations = 0 if grandfathered else len(nodes) - with_id
+    missing = 0 if (grandfathered or has_sr) else 1
+    # docs/781: a missing ledger now counts, not just reports
+    violations = (0 if grandfathered else len(nodes) - with_id) + missing
     return {"file": name, "status": ("grandfathered" if grandfathered else
                                      "ok" if violations == 0 else "violation"),
             "deltas": len(nodes), "with_identity": with_id, "violations": violations,
             "unknown_question": unknown_q, "bad_value": bad_val,
             "blocks_mismatch": blocks_mis, "blocks_unverifiable": unverif,
             "seed_blocks": sb, "has_seed_rows": has_sr,
-            # docs/777: reported, not a violation this round
-            "missing_seed_rows": 0 if (grandfathered or has_sr) else 1}
+            "missing_seed_rows": missing}
 
 
 def exit_code(violations: int, strict: bool) -> int:
