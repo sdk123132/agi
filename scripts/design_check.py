@@ -19,6 +19,8 @@ exit code 0 if every document passes, 2 if any fails (so it can gate a commit).
 """
 from __future__ import annotations
 
+import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -27,6 +29,26 @@ try:  # Windows consoles are GBK; force utf-8 so arrows/minus signs print
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
     pass
+
+
+def _load_unrecomputable() -> list[str]:
+    """docs/828: the documents whose block vector was never stored.
+
+    results/ is gitignored, so a fresh clone has no list; the three known numbers are the
+    fallback rather than letting the rule silently switch itself off.
+    """
+    p = Path(__file__).resolve().parent.parent / "results" / "unrecomputable_blocks_20261120.json"
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        nums = sorted({str(e["doc"]).rstrip("/").split("/")[-1] for e in data.get("entries", [])})
+        if nums:
+            return nums
+    except Exception:
+        pass
+    return ["787", "791", "792"]
+
+
+UNRECOMPUTABLE = _load_unrecomputable()
 
 FORBIDDEN_DIRECTION = [
     (r"CI\s*不含\s*0", "direction-blind: write 'lower bound > 0' (or 'upper bound < 0') instead"),
@@ -135,6 +157,16 @@ def check(path: Path) -> list[tuple[str, str, int, str]]:
                 out.append(("CMP-TAG",
                             "comparison without a number or an inline ⟦…⟧ tag",
                             i, line.strip()[:90]))
+    # docs/428 | docs/828: citing a document whose block vector is gone must carry the warning.
+    # Only documents numbered 828 and later are judged: the historical ones are frozen and
+    # would otherwise go red all at once, which would teach nothing.
+    if m and int(m.group(1)) >= 828 and UNRECOMPUTABLE:
+        cites = [n for n in UNRECOMPUTABLE if re.search(r"(?<!\d)%s(?!\d)" % n, txt)]
+        words = ("中位数", "分位数", "最差块", "连续亏损")
+        if cites and any(w in txt for w in words) and "不可复算" not in txt:
+            out.append(("CITE-UNRECOMPUTABLE",
+                        "cites docs/%s with a distribution claim; say `不可复算（块级向量未落盘）`"
+                        % ",".join(cites), 0, ""))
     return out
 
 

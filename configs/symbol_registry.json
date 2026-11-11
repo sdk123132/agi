@@ -1,0 +1,33 @@
+{
+ "_doc": "docs/828 symbol registry. warn-only: scripts/symbol_scan.py reports, it does not gate.",
+ "symbols": {
+  "g": {
+   "canonical": "Var(m=24)/Var(m=48)，τ=0 时等于 2.0（翻倍块数的等价条带倍率）",
+   "variants": [
+    {"value": "方差比", "markers": ["方差比"], "seen_in": ["docs/823"]},
+    {"value": "MDE 比", "markers": ["MDE 比", "MDE比"], "seen_in": ["docs/827"]}
+   ],
+   "note": "docs/827 的 T4 就是在这两种定义之间错用了阈值；两者互为 1/g²。"
+  },
+  "k": {
+   "canonical": "条带数",
+   "variants": [],
+   "note": "k 在功效式 Var=τ²/k+σ²/(k·m) 中只作用于 τ² 项，这是 823 §3 的关键。"
+  },
+  "m": {
+   "canonical": "每条带的块数",
+   "variants": [],
+   "note": "m 与 k 在 σ² 项中对称，在 τ² 项中不对称。"
+  },
+  "tau": {
+   "canonical": "带间异质性标准差（τ_w），点估计为 max(0, Var(带均值) − s²_w/m)",
+   "variants": [],
+   "note": "在 0 处截断；docs/827 说明截断 + 簇重抽会把它向上偏。"
+  },
+  "sigma": {
+   "canonical": "带内块级标准差（σ_w）",
+   "variants": [],
+   "note": "分窗口差异达三倍（docs/811）。"
+  }
+ }
+}
