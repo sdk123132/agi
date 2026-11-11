@@ -1,0 +1,24 @@
+{
+ "registry": "docs/775",
+ "purpose": "Fixed candidate list for the family screen. Order is priority: the first candidate whose FIT-side arm gap exceeds the threshold is used. Screening never runs the test bands, so the evaluation side cannot be peeked at.",
+ "threshold": 0.02,
+ "bands_per_window": 6,
+ "step": 5000,
+ "candidates": [
+  {
+   "family": "sparse_short6",
+   "fit_start": 2350000,
+   "test_start": 2380000
+  },
+  {
+   "family": "sparse_mid6",
+   "fit_start": 2410000,
+   "test_start": 2440000
+  },
+  {
+   "family": "sense_long",
+   "fit_start": 2470000,
+   "test_start": 2500000
+  }
+ ]
+}
