@@ -84,6 +84,10 @@ def main() -> int:
         rows.append(row)
     rows.append(dict(P7, missing_prediction=None))
 
+    # docs/808: stable ids, assigned by position and never re-used
+    for i, r in enumerate(rows, 1):
+        r["id"] = "C%02d" % i
+
     for r in rows:
         if r["empirical_only"]:
             g = r.get("missing_prediction") or ""
