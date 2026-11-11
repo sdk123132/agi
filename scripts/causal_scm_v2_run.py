@@ -57,7 +57,11 @@ def run_life(seed, kw_extra):
         if steps in ANCHORS:
             last = {"anchor": steps, "E20": obs.energy, "M20": float(meals),
                     "C20": float(len(agent.obs_cells))}
-    return {"alive": int(steps >= HORIZON and obs.alive), "spawn": spawn, "last": last}
+    alive = int(steps >= HORIZON and obs.alive)
+    # docs/850: steps was always computed and then dropped at the return.  Keeping it, plus the
+    # death step it implies, makes early mortality measurable without touching any statistic.
+    return {"alive": alive, "spawn": spawn, "last": last, "steps": steps,
+            "death_step": None if alive else steps}
 
 
 def cell(args):

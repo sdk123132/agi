@@ -96,7 +96,11 @@ def run_life_in(family: str, seed: int, kw_extra: dict) -> dict:
         if steps in ANCHORS:
             last = {"anchor": steps, "E20": obs.energy, "M20": float(meals),
                     "C20": float(len(agent.obs_cells))}
-    return {"alive": int(steps >= HORIZON and obs.alive), "spawn": spawn, "last": last}
+    alive = int(steps >= HORIZON and obs.alive)
+    # docs/850: this is the copy that run_jobs actually uses (the same loop also exists in
+    # causal_scm_v2_run.py; both now carry steps/death_step so the schema cannot diverge).
+    return {"alive": alive, "spawn": spawn, "last": last, "steps": steps,
+            "death_step": None if alive else steps}
 
 
 def cell(job) -> dict:
