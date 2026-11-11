@@ -85,6 +85,9 @@ def main() -> int:
         FIT = [b + offset for b in FIT]
         TEST = [b + offset for b in TEST]
         BANDS = FIT + TEST
+    family = "sparse_8"
+    if "--family" in sys.argv:
+        family = sys.argv[sys.argv.index("--family") + 1]
     if smoke:
         BLOCKS = 6
         out_path = os.path.join(ROOT, "logs", "smoke_scm_fitladder.json")
@@ -104,7 +107,7 @@ def main() -> int:
     t0 = time.time()
     workers = int(os.environ.get("AXIS_WORKERS", "6"))
 
-    jobs = [("sparse_8", band, b, s) for band in BANDS
+    jobs = [(family, band, b, s) for band in BANDS
             for b in range(BLOCKS) for s in range(SEEDS)]
     rows = run_jobs(jobs, workers)
     idx = index_rows(rows)
@@ -123,7 +126,7 @@ def main() -> int:
                   abs(gap_fit) <= 0.02 or abs(gap_test) <= 0.02) and (offset != 0 or (
                       abs(gap_fit - GAP_FIT) <= 1e-6 and abs(gap_test - GAP_TEST) <= 1e-6)))}
 
-    res = {"registry": "docs/759", "fit_bands": FIT, "test_bands": TEST,
+    res = {"registry": "docs/759", "family": family, "fit_bands": FIT, "test_bands": TEST,
            "rungs": list(rungs), "blocks": BLOCKS, "seeds": SEEDS,
            "seed_rows": {"formula": "band + 100*block + seed", "bands": BANDS,
                          "blocks": BLOCKS, "seeds": SEEDS,
