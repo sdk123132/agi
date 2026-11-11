@@ -6,7 +6,8 @@
   "Q2_neighbours": "the same rule on five neighbouring families, one band each",
   "Q3_tier_4x": "the same rule on the 4x-spacing tier",
   "Q4_mild_pose": "the mild pose (nearest 0.10 + h1.0) on three families",
-  "Q5_far_band": "the far end of a wide band (farthest 0.30 + h1.5), two families"
+  "Q5_far_band": "the far end of a wide band (farthest 0.30 + h1.5), two families",
+  "death_race_at_cutoff": "does a 15-step oracle bearing against the true nearest resource move mortality before step 50 (docs/860 pre-registered, docs/861 reported, three families, band 1850000)"
  },
  "source": "results/comparison_registry_20261120.json (docs/740); ids copied by script, not by hand",
  "add_rule": "a new id is added only together with the doc that registers it, and it must also enter comparison_registry; this file is append-only"
