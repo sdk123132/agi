@@ -1,0 +1,13 @@
+{
+ "registry": "docs/769",
+ "purpose": "Allowed values for comparison.anchor and comparison.blocks. docs/766 checked only question_id; docs/769 closes the other two.",
+ "anchors": [
+  5,
+  10,
+  20
+ ],
+ "anchors_source": "scripts/causal_scm_v2_run.ANCHORS (copied by script)",
+ "blocks_rule": "integer, 1 <= blocks <= 96; optional in the gate, validated when present (observed values 12/24/48)",
+ "note": "results/comparison_registry_20261120.json entries carry no anchor field at all - the key came from the gate (docs/757), not from the table",
+ "add_rule": "a new anchor is added only with the doc that registers it; this file is append-only"
+}

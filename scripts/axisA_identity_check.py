@@ -56,36 +56,53 @@ def question_ok(comp, vocab) -> bool:
     return isinstance(comp, dict) and comp.get("question_id") in vocab
 
 
-def check_file(path: str, cutoff_epoch: float, vocab=None) -> dict:
+def values_ok(comp, anchors) -> bool:
+    """docs/769: anchor must be one the device actually runs; blocks, if given, a sane count."""
+    if anchors is None:
+        return True
+    a = comp.get("anchor")
+    ok_anchor = ((isinstance(a, int) and not isinstance(a, bool) and a in anchors)
+                 or (isinstance(a, float) and float(a).is_integer() and int(a) in anchors))
+    b = comp.get("blocks")
+    if b is None:
+        return ok_anchor
+    ok_blocks = isinstance(b, int) and not isinstance(b, bool) and 1 <= b <= 96
+    return ok_anchor and ok_blocks
+
+
+def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict:
     name = os.path.basename(path)
     try:
         data = json.load(open(path, encoding="utf-8"))
     except Exception as exc:                      # noqa: BLE001 - a scan must not die
         return {"file": name, "status": "parse_error", "error": str(exc),
                 "deltas": 0, "with_identity": 0, "violations": 0,
-                "unknown_question": 0}
+                "unknown_question": 0, "bad_value": 0}
     nodes = deltas(data)
     if not nodes:
         return {"file": name, "status": "no_deltas", "deltas": 0,
-                "with_identity": 0, "violations": 0, "unknown_question": 0}
+                "with_identity": 0, "violations": 0, "unknown_question": 0,
+                "bad_value": 0}
     top = data.get("comparison") if isinstance(data, dict) else None
-    with_id = unknown_q = 0
+    with_id = unknown_q = bad_val = 0
     for n in nodes:
         comp = n.get("comparison")
         if not has_identity(comp):
             comp = top if has_identity(top) else None
         if comp is None:
             continue
-        if question_ok(comp, vocab):
-            with_id += 1
-        else:
+        if not question_ok(comp, vocab):
             unknown_q += 1
+        elif not values_ok(comp, anchors):
+            bad_val += 1
+        else:
+            with_id += 1
     grandfathered = os.path.getmtime(path) < cutoff_epoch
     violations = 0 if grandfathered else len(nodes) - with_id
     return {"file": name, "status": ("grandfathered" if grandfathered else
                                      "ok" if violations == 0 else "violation"),
             "deltas": len(nodes), "with_identity": with_id, "violations": violations,
-            "unknown_question": unknown_q}
+            "unknown_question": unknown_q, "bad_value": bad_val}
 
 
 def exit_code(violations: int, strict: bool) -> int:
@@ -112,14 +129,32 @@ def main() -> int:
     except Exception as exc:                      # noqa: BLE001 - the gate depends on it
         print("VOCABULARY MISSING OR UNREADABLE:", vocab_path, exc)
         return 2
+    anchor_path = os.path.join(ROOT, "configs", "axisA_anchor_vocabulary.json")
+    try:
+        anchors = set(json.load(open(anchor_path, encoding="utf-8"))["anchors"])
+    except Exception as exc:                      # noqa: BLE001
+        print("ANCHOR VOCABULARY MISSING OR UNREADABLE:", anchor_path, exc)
+        return 2
     files = [p for p in sorted(glob.glob(os.path.join(root, "axisA_*.json")))
              if not any(x in os.path.basename(p) for x in EXCLUDE)]
-    rows = [check_file(p, cutoff, vocab) for p in files]
+    rows = [check_file(p, cutoff, vocab, anchors) for p in files]
     by_status: dict[str, int] = {}
     for r in rows:
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
     violations = sum(r["violations"] for r in rows)
     unknown = sum(r["unknown_question"] for r in rows)
+    bad_val = sum(r["bad_value"] for r in rows)
+    device_anchors = None
+    try:
+        sys.path.insert(0, ROOT)
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        sys.path.insert(0, os.path.join(ROOT, "src"))
+        from scripts.causal_scm_v2_run import ANCHORS as DEVICE_ANCHORS  # noqa: E402
+        device_anchors = {"device": list(DEVICE_ANCHORS),
+                          "vocab": sorted(anchors),
+                          "equal": set(DEVICE_ANCHORS) == anchors}
+    except Exception as exc:                      # noqa: BLE001 - report, do not hide
+        device_anchors = {"error": str(exc)}
     reg_path = os.path.join(R, "comparison_registry_20261120.json")
     match = None
     if os.path.exists(reg_path):
@@ -130,20 +165,23 @@ def main() -> int:
     out = {"registry": "docs/765", "cutoff_epoch": cutoff, "cutoff_iso": cfg["cutoff_iso"],
            "mode": "strict" if strict else "warn", "root": root,
            "vocabulary": sorted(vocab), "vocabulary_vs_registry": match,
+           "anchors": sorted(anchors), "anchors_vs_device": device_anchors,
            "files_scanned": len(files),
            "by_status": by_status,
            "deltas_total": sum(r["deltas"] for r in rows),
            "deltas_with_identity": sum(r["with_identity"] for r in rows),
            "unknown_question": unknown,
+           "bad_value": bad_val,
            "violations": violations, "rows": rows,
            "rule": "a delta node in a file written after the cutoff must carry "
                    "comparison{arm,control,anchor,question_id}, on the node or at file level"}
     if not no_write:
         json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
-    print("files %d | %s | deltas %d (with identity %d) | violations %d | unknown_question %d"
+    print("files %d | %s | deltas %d (with identity %d) | violations %d | "
+          "unknown_question %d | bad_value %d"
           % (len(files), by_status, out["deltas_total"], out["deltas_with_identity"],
-             violations, unknown))
+             violations, unknown, bad_val))
     for r in rows:
         if r["status"] == "violation":
             print("  VIOLATION %-52s %d/%d deltas without identity"
