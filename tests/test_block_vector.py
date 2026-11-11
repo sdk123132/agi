@@ -57,3 +57,27 @@ def test_nested_summary_is_found(tmp_path):
     res = check(str(tmp_path))
     assert res["counts"]["violation"] == 1
     assert res["rows"][0]["path"] == "ladder/L24"
+
+
+def test_median_only_report_is_violation(tmp_path):
+    """docs/824: a median is the quantity that needs the vector most."""
+    write(tmp_path, "new_run_20261121.json",
+          {"gain": {"median": 0.004, "blocks": 24}})
+    res = check(str(tmp_path))
+    assert res["counts"]["violation"] == 1
+
+
+def test_quantile_only_report_is_violation(tmp_path):
+    write(tmp_path, "new_run_20261121.json",
+          {"gain": {"p90": 0.02, "blocks": 24}})
+    res = check(str(tmp_path))
+    assert res["counts"]["violation"] == 1
+
+
+def test_median_with_vector_passes(tmp_path):
+    write(tmp_path, "new_run_20261121.json",
+          {"gain": {"median": 0.004, "blocks": 24},
+           "block_values": [0.001 * i for i in range(24)]})
+    res = check(str(tmp_path))
+    assert res["counts"]["ok"] == 1
+    assert res["counts"]["violation"] == 0

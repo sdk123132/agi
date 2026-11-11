@@ -36,13 +36,17 @@ LEGACY = frozenset({
 
 VECTOR_KEYS = ("block_values", "block_diffs")
 SUMMARY_KEYS = ("blocks_positive", "ci95", "sign_p")
+# docs/824: a reported median or quantile is exactly the quantity that cannot be rebuilt
+# without the vector, so those dictionaries count as block summaries too.
+DISTRIBUTION_KEYS = ("median", "quantiles", "p10", "p90")
 
 
 def is_block_summary(d: object) -> bool:
     return (isinstance(d, dict)
             and isinstance(d.get("blocks"), int)
-            and "mean" in d
-            and any(k in d for k in SUMMARY_KEYS))
+            and ((isinstance(d.get("mean"), (int, float))
+                  and any(k in d for k in SUMMARY_KEYS))
+                 or any(k in d for k in DISTRIBUTION_KEYS)))
 
 
 def find_summaries(obj, path="", depth=0) -> list[dict]:
