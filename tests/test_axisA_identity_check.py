@@ -209,6 +209,36 @@ def test_history_without_seed_rows_is_exempt(tmp_path):
     assert row["missing_seed_rows"] == 0 and row["status"] == "grandfathered"
 
 
+def test_seeds_match_ledger(tmp_path):
+    good = dict(IDENT, seeds=8)
+    p = write(tmp_path, "axisA_new.json",
+              {"family": "sparse_8", "comparison": good, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24, "seeds": 8}},
+              2_100_000_000.0)
+    row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
+    assert row["violations"] == 0 and row["seeds_mismatch"] == 0
+
+
+def test_seeds_mismatch_is_a_violation(tmp_path):
+    bad = dict(IDENT, seeds=12)
+    p = write(tmp_path, "axisA_new.json",
+              {"family": "sparse_8", "comparison": bad, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24, "seeds": 8}},
+              2_100_000_000.0)
+    row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
+    assert row["violations"] == 1 and row["seeds_mismatch"] == 1
+
+
+def test_seeds_without_ledger_count_are_unverifiable(tmp_path):
+    good = dict(IDENT, seeds=8)
+    p = write(tmp_path, "axisA_new.json",
+              {"family": "sparse_8", "comparison": good, "bands": [band(0.05)],
+               "seed_rows": {"blocks": 24}},
+              2_100_000_000.0)
+    row = chk.check_file(str(p), CUTOFF, {"Q1_adopted_rule_s8"}, {5, 10, 20})
+    assert row["violations"] == 0 and row["seeds_unverifiable"] == 1
+
+
 def test_list_seed_rows_catch_a_wrong_count(tmp_path):
     rows = [{"band": 2290000, "block": b, "seed": s}
             for b in range(8) for s in range(4)]

@@ -57,17 +57,21 @@ def question_ok(comp, vocab) -> bool:
 
 
 def values_ok(comp, anchors) -> bool:
-    """docs/769: anchor must be one the device actually runs; blocks, if given, a sane count."""
+    """docs/769 + 785: anchor must be one the device runs, blocks and seeds sane counts."""
     if anchors is None:
         return True
     a = comp.get("anchor")
     ok_anchor = ((isinstance(a, int) and not isinstance(a, bool) and a in anchors)
                  or (isinstance(a, float) and float(a).is_integer() and int(a) in anchors))
+    if not ok_anchor:
+        return False
     b = comp.get("blocks")
-    if b is None:
-        return ok_anchor
-    ok_blocks = isinstance(b, int) and not isinstance(b, bool) and 1 <= b <= 96
-    return ok_anchor and ok_blocks
+    if b is not None and not (isinstance(b, int) and not isinstance(b, bool) and 1 <= b <= 96):
+        return False
+    s = comp.get("seeds")
+    if s is not None and not (isinstance(s, int) and not isinstance(s, bool) and 1 <= s <= 64):
+        return False
+    return True
 
 
 def seed_blocks(data):
@@ -89,6 +93,18 @@ def seed_blocks(data):
     return None
 
 
+def seed_count(data):
+    """docs/785: the seed count the run actually used.  The axis-A corpus is list-shaped."""
+    sr = data.get("seed_rows") if isinstance(data, dict) else None
+    if isinstance(sr, dict):
+        s = sr.get("seeds")
+        return s if isinstance(s, int) and not isinstance(s, bool) else None
+    if isinstance(sr, list) and sr and all(isinstance(r, dict) for r in sr):
+        vals = {r.get("seed") for r in sr if r.get("seed") is not None}
+        return len(vals) if vals else None
+    return None
+
+
 def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict:
     name = os.path.basename(path)
     try:
@@ -98,6 +114,7 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
                 "deltas": 0, "with_identity": 0, "violations": 0,
                 "unknown_question": 0, "bad_value": 0, "blocks_mismatch": 0,
                 "blocks_unverifiable": 0, "seed_blocks": None,
+                "seeds_mismatch": 0, "seeds_unverifiable": 0, "seed_count": None,
                 "missing_seed_rows": 0, "has_seed_rows": False}
     nodes = deltas(data)
     has_sr = isinstance(data.get("seed_rows"), (dict, list)) if isinstance(data, dict) else False
@@ -106,10 +123,13 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
                 "with_identity": 0, "violations": 0, "unknown_question": 0,
                 "bad_value": 0, "blocks_mismatch": 0, "blocks_unverifiable": 0,
                 "seed_blocks": seed_blocks(data), "missing_seed_rows": 0,
-                "has_seed_rows": has_sr}
+                "seeds_mismatch": 0, "seeds_unverifiable": 0,
+                "seed_count": seed_count(data), "has_seed_rows": has_sr}
     top = data.get("comparison") if isinstance(data, dict) else None
     sb = seed_blocks(data)
+    sc = seed_count(data)
     with_id = unknown_q = bad_val = blocks_mis = unverif = 0
+    seeds_mis = seeds_unverif = 0
     for n in nodes:
         comp = n.get("comparison")
         if not has_identity(comp):
@@ -125,6 +145,11 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
         elif comp.get("blocks") is not None and sb is None:
             unverif += 1
             with_id += 1          # docs/773: unverifiable is reported, not a violation
+        elif comp.get("seeds") is not None and sc is not None and comp["seeds"] != sc:
+            seeds_mis += 1
+        elif comp.get("seeds") is not None and sc is None:
+            seeds_unverif += 1
+            with_id += 1
         else:
             with_id += 1
     grandfathered = os.path.getmtime(path) < cutoff_epoch
@@ -136,6 +161,8 @@ def check_file(path: str, cutoff_epoch: float, vocab=None, anchors=None) -> dict
             "deltas": len(nodes), "with_identity": with_id, "violations": violations,
             "unknown_question": unknown_q, "bad_value": bad_val,
             "blocks_mismatch": blocks_mis, "blocks_unverifiable": unverif,
+            "seeds_mismatch": seeds_mis, "seeds_unverifiable": seeds_unverif,
+            "seed_count": sc,
             "seed_blocks": sb, "has_seed_rows": has_sr,
             "missing_seed_rows": missing}
 
@@ -182,6 +209,9 @@ def main() -> int:
     blocks_mis = sum(r["blocks_mismatch"] for r in rows)
     unverif = sum(r["blocks_unverifiable"] for r in rows)
     with_sb = sum(1 for r in rows if r.get("seed_blocks") is not None)
+    seeds_mis = sum(r.get("seeds_mismatch", 0) for r in rows)
+    seeds_unv = sum(r.get("seeds_unverifiable", 0) for r in rows)
+    with_sc = sum(1 for r in rows if r.get("seed_count") is not None)
     missing_sr = sum(r.get("missing_seed_rows", 0) for r in rows)
     with_sr = sum(1 for r in rows if r.get("has_seed_rows"))
     device_anchors = None
@@ -214,6 +244,9 @@ def main() -> int:
            "bad_value": bad_val,
            "blocks_mismatch": blocks_mis,
            "blocks_unverifiable": unverif,
+           "seeds_mismatch": seeds_mis,
+           "seeds_unverifiable": seeds_unv,
+           "files_with_seed_counts": with_sc,
            "files_with_seed_blocks": with_sb,
            "missing_seed_rows": missing_sr,
            "files_with_seed_rows": with_sr,
@@ -225,10 +258,11 @@ def main() -> int:
 
     print("files %d | %s | deltas %d (with identity %d) | violations %d | "
           "unknown_question %d | bad_value %d | blocks_mismatch %d | unverifiable %d | "
-          "seed_rows %d/%d (missing %d)"
+          "seeds_mismatch %d | seeds_unverifiable %d | seed_rows %d/%d (missing %d) | "
+          "seed counts %d"
           % (len(files), by_status, out["deltas_total"], out["deltas_with_identity"],
-             violations, unknown, bad_val, blocks_mis, unverif, with_sr, len(rows),
-             missing_sr))
+             violations, unknown, bad_val, blocks_mis, unverif, seeds_mis, seeds_unv,
+             with_sr, len(rows), missing_sr, with_sc))
     for r in rows:
         if r["status"] == "violation":
             print("  VIOLATION %-52s %d/%d deltas without identity"
