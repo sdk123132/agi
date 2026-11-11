@@ -77,6 +77,7 @@ def diff_test(db_a: dict, db_b: dict) -> dict:
 
 def main() -> int:
     smoke = "--smoke" in sys.argv
+    only_last = "--only-last" in sys.argv
     global BLOCKS, FIT, TEST, BANDS
     offset = 0
     if "--offset" in sys.argv:
@@ -92,10 +93,14 @@ def main() -> int:
         out_path = (os.path.join(ROOT, "results", "causal_scm_ladder2_20261120.json")
                     if offset else
                     os.path.join(ROOT, "results", "causal_scm_fitladder_20261120.json"))
-        if os.path.exists(out_path):
-            print("REFUSING to overwrite", out_path)
-            return 2
         rungs = RUNGS
+    if "--out" in sys.argv:
+        out_path = sys.argv[sys.argv.index("--out") + 1]
+    if only_last:
+        rungs = (rungs[-1],)
+    if not smoke and os.path.exists(out_path):
+        print("REFUSING to overwrite", out_path)
+        return 2
     t0 = time.time()
     workers = int(os.environ.get("AXIS_WORKERS", "6"))
 
@@ -147,35 +152,58 @@ def main() -> int:
         res["ladder"]["L%d" % rung] = cmp
 
     means = [res["ladder"]["L%d" % r]["mean"] for r in rungs]
-    descending = all(means[i] > means[i + 1] for i in range(len(means) - 1))
     first, last = res["ladder"]["L%d" % rungs[0]], res["ladder"]["L%d" % rungs[-1]]
-    res["diff_first_last"] = diff_test(block_deltas["L%d" % rungs[0]],
-                                       block_deltas["L%d" % rungs[-1]])
-    c1 = bool(first["mean"] > 0 and first["mde"] is not None
-              and first["mean"] >= first["mde"]
-              and first["ci95"][0] is not None and first["ci95"][0] > 0)
-    c2 = bool(last["mde"] is not None and abs(last["mean"]) < last["mde"])
-    c3 = bool(res["diff_first_last"]["resolvable"])
-    if device["degenerate"]:
-        verdict = "ladder_degenerate"
-    elif not device["ok"]:
-        verdict = "ladder_device_broken"
-    elif c1 and c2 and c3:
-        verdict = "advantage_only_at_least_data"
-    elif c1 and c2 and not c3:
-        verdict = "advantage_not_resolvable_drop"
-    elif (not c1) and c2:
-        verdict = "advantage_absent"
-    elif not c2:
-        verdict = "advantage_persists"
+    if only_last:
+        # docs/767: one rung, judged on its own interval; no ladder claim is made.
+        if device["degenerate"]:
+            verdict = "ladder_degenerate"
+        elif not device["ok"]:
+            verdict = "ladder_device_broken"
+        elif last["mean"] >= last["mde"] and last["ci95"][0] > 0:
+            verdict = "third_pair_clears"
+        elif abs(last["mean"]) < last["mde"]:
+            verdict = "third_pair_inside_gate"
+        elif last["mean"] <= -last["mde"] and last["ci95"][1] < 0:
+            verdict = "third_pair_negative_clears"
+        else:
+            verdict = "third_pair_undecidable"
+        res["verdict"] = {"word": verdict, "only_last": True,
+                          "delta": last["mean"], "ci95": last["ci95"],
+                          "mde": last["mde"],
+                          "means": [round(m, 6) for m in means],
+                          "predicted": "third_pair_clears with delta in [0.004, 0.020]",
+                          "prediction_holds": bool(verdict == "third_pair_clears"
+                                                   and 0.004 <= last["mean"] <= 0.020)}
     else:
-        verdict = "advantage_not_resolvable_drop"
-    res["verdict"] = {"word": verdict, "C1_first_clears": c1, "C2_last_inside_gate": c2,
-                      "C3_drop_resolvable": c3,
-                      "means": [round(m, 6) for m in means],
-                      "descending_point_estimates": descending,
-                      "predicted": "C1 and C2 and C3 -> advantage_only_at_least_data",
-                      "prediction_holds": bool(verdict == "advantage_only_at_least_data")}
+        descending = all(means[i] > means[i + 1] for i in range(len(means) - 1))
+        res["diff_first_last"] = diff_test(block_deltas["L%d" % rungs[0]],
+                                          block_deltas["L%d" % rungs[-1]])
+        c1 = bool(first["mean"] > 0 and first["mde"] is not None
+                  and first["mean"] >= first["mde"]
+                  and first["ci95"][0] is not None and first["ci95"][0] > 0)
+        c2 = bool(last["mde"] is not None and abs(last["mean"]) < last["mde"])
+        c3 = bool(res["diff_first_last"]["resolvable"])
+        if device["degenerate"]:
+            verdict = "ladder_degenerate"
+        elif not device["ok"]:
+            verdict = "ladder_device_broken"
+        elif c1 and c2 and c3:
+            verdict = "advantage_only_at_least_data"
+        elif c1 and c2 and not c3:
+            verdict = "advantage_not_resolvable_drop"
+        elif (not c1) and c2:
+            verdict = "advantage_absent"
+        elif not c2:
+            verdict = "advantage_persists"
+        else:
+            verdict = "advantage_not_resolvable_drop"
+        res["verdict"] = {"word": verdict, "C1_first_clears": c1,
+                          "C2_last_inside_gate": c2, "C3_drop_resolvable": c3,
+                          "means": [round(m, 6) for m in means],
+                          "descending_point_estimates": descending,
+                          "predicted": "C1 and C2 and C3 -> advantage_only_at_least_data",
+                          "prediction_holds": bool(
+                              verdict == "advantage_only_at_least_data")}
     res["seconds"] = round(time.time() - t0, 1)
     json.dump(res, open(out_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
@@ -185,10 +213,11 @@ def main() -> int:
         print("%-4s fit %5d lives | d %+.6f [%+.6f,%+.6f] mde %.6f units %d %s"
               % (label, v["fit_lives"], v["mean"], v["ci95"][0], v["ci95"][1], v["mde"],
                  v["eval_units"], "GATE" if v["clears_gate"] else "below"))
-    print("means", res["verdict"]["means"], "| descending(point)", descending)
-    print("diff L%d-L%d %+.6f mde_diff %.6f resolvable %s"
-          % (rungs[0], rungs[-1], res["diff_first_last"]["mean"],
-             res["diff_first_last"]["mde"], res["diff_first_last"]["resolvable"]))
+    print("means", res["verdict"]["means"])
+    if not only_last:
+        print("diff L%d-L%d %+.6f mde_diff %.6f resolvable %s"
+              % (rungs[0], rungs[-1], res["diff_first_last"]["mean"],
+                 res["diff_first_last"]["mde"], res["diff_first_last"]["resolvable"]))
     print("verdict", verdict, "| prediction_holds", res["verdict"]["prediction_holds"])
     print("json", out_path, "|", res["seconds"], "s")
     return 0
