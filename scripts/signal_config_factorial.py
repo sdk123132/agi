@@ -31,8 +31,8 @@ from scripts.l2real_neural_transfer import HORIZON, THETA  # noqa: E402
 from viability_agi.environment import Action, ViabilityEnv  # noqa: E402
 from viability_agi.perturbations import transfer_world  # noqa: E402
 
-BAND = 1_867_000
-SEEDS = 200
+BAND = int(os.environ.get("AXIS_BAND", "1867000"))
+SEEDS = int(os.environ.get("AXIS_SEEDS", "200"))
 FAMILIES = ["sparse_short5", "sparse_short6", "sparse_8"]
 PHASES = 3
 STEPS_PER_PHASE = 100
@@ -129,7 +129,9 @@ def boot(diffs: np.ndarray, rng: np.random.Generator) -> dict:
 
 def main() -> int:
     t0 = time.time()
-    out_path = os.path.join(ROOT, "results", "axisA_s2_s4_factorial_20261112_b.json")
+    out_path = os.path.join(ROOT, "results",
+                            "axisA_factorial_2175000_20261112%s.json"
+                            % os.environ.get("AXIS_TAG", ""))
     if os.path.exists(out_path):
         print("REFUSING to overwrite", out_path)
         return 2
@@ -156,8 +158,18 @@ def main() -> int:
         dI = boot(vec["D"] - vec["A"] - (vec["B"] - vec["A"]) - (vec["C"] - vec["A"]),
                   np.random.default_rng([20261112, fi, 4]))
         ilo, ihi = dI["ci95"]
-        word = "synergistic" if (ilo > 0) else \
-               "subadditive" if (ihi < 0) else "additive_within_mde"
+        # docs/900: |I| below the pre-registered resolution (0.11 at n=400) is not a direction.
+        degenerate = bool(np.all(vec["C"] == vec["A"]))
+        if degenerate:
+            word = "degenerate_no_c1"
+        elif abs(dI["mean"]) < 0.11:
+            word = "below_resolution"
+        elif ilo > 0:
+            word = "synergistic"
+        elif ihi < 0:
+            word = "subadditive"
+        else:
+            word = "indeterminate"
         words.append(word)
         fams[fam] = {
             "mortality50": {a: round(float(vec[a].mean()), 4) for a in ARMS},
@@ -168,17 +180,37 @@ def main() -> int:
                           for a in ARMS},
         }
 
-    same = len(set(words)) == 1
-    if not (anchor_ok and same is not None):
-        verdict = "device_invalid" if not anchor_ok else "indeterminate"
-    elif same:
-        verdict = words[0]
+    # docs/900 G2: the C1 replication of docs/890 used the same band, seeds 0-199, the same arms
+    # and the same decay; those cells must come back bit-identical or the device moved.
+    g2 = {"family": "sparse_8", "seeds": 200,
+          "expected_survival_A": 0.14, "expected_delta_C": 0.075}
+    if "sparse_8" in FAMILIES and SEEDS >= 200:
+        sa = [lives[("sparse_8", BAND + s, "A")]["alive"] for s in range(200)]
+        sc = [lives[("sparse_8", BAND + s, "C")]["alive"] for s in range(200)]
+        surv_a = sum(sa) / len(sa)
+        delta_c = sum(sc) / len(sc) - surv_a
+        g2.update({"measured_survival_A": round(surv_a, 4),
+                   "measured_delta_C": round(delta_c, 4),
+                   "pass": bool(abs(surv_a - 0.14) < 1e-9 and abs(delta_c - 0.075) < 1e-9)})
+        g2_ok = bool(g2["pass"])
     else:
-        verdict = "family_split_" + "_".join(sorted(set(words)))
-    if verdict != "device_invalid" and anchor_ok is False:
-        verdict = "anchor_drift"
+        g2["pass"] = None
+        g2_ok = True
 
-    out = {"registry": "docs/896", "band": BAND, "families": FAMILIES,
+    same = len(set(words)) == 1
+    judged = [w for w in words if w != "degenerate_no_c1"]
+    if not anchor_ok:
+        verdict = "device_invalid"
+    elif not g2_ok:
+        verdict = "anchor_drift"
+    elif not judged:
+        verdict = "degenerate_no_c1"
+    elif len(set(judged)) == 1:
+        verdict = judged[0] if len(judged) >= 2 else "partial_single_family"
+    else:
+        verdict = "family_split_" + "_".join(sorted(set(judged)))
+
+    out = {"registry": "docs/900", "band": BAND, "families": FAMILIES,
            "arms": list(ARMS), "gamma": GAMMA, "k_window": K, "cutoff": CUT,
            "delta_definitions": {"signal": "B_minus_A_signal",
                                  "config": "C_minus_A_config",
@@ -186,7 +218,8 @@ def main() -> int:
                                  "interaction": "I = (D-A) - (B-A) - (C-A)"},
            "mde": MDE, "rng_bootstrap": "default_rng([20261112, fam_idx, eff_idx])",
            "device": {"anchor_deaths": anchor_deaths, "anchor_expected": 36,
-                      "anchor_pass": anchor_ok},
+                      "anchor_pass": anchor_ok,
+                      "G2_zero_drift": g2},
            "families": fams, "verdict": verdict,
            "expected_verdict": "subadditive",
            "seconds": round(time.time() - t0, 1),
