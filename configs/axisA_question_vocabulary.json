@@ -9,7 +9,8 @@
   "Q5_far_band": "the far end of a wide band (farthest 0.30 + h1.5), two families",
   "death_race_at_cutoff": "does a 15-step oracle bearing against the true nearest resource move mortality before step 50 (docs/860 pre-registered, docs/861 reported, three families, band 1850000)",
   "S2_shift_calibration": "static twin vs 3-phase world replacement on the same seeds - does the drift device move meals and survival at all (docs/874 pre-registered, docs/875 reported, two families, band 2160000; registered by docs/875 per this file's add_rule)",
-  "bearing_noise_dose_response": "how much bearing noise the rescue survives - retention curve over sigma 0/15/45/90 degrees (docs/878 pre-registered, docs/879 reported, three families, band 1865000; registered by docs/878-879 per this file add_rule)"
+  "bearing_noise_dose_response": "how much bearing noise the rescue survives - retention curve over sigma 0/15/45/90 degrees (docs/878 pre-registered, docs/879 reported, three families, band 1865000; registered by docs/878-879 per this file add_rule)",
+  "S4_first_round_external": "system-picked candidate vs baseline on an external band - only external survival delta counts (docs/882 pre-registered, docs/883 reported, two families, train band 2170000 / external band 2169000; registered by docs/882-883 per this file add_rule)"
  },
  "source": "results/comparison_registry_20261120.json (docs/740); ids copied by script, not by hand",
  "add_rule": "a new id is added only together with the doc that registers it, and it must also enter comparison_registry; this file is append-only"
