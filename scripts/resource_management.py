@@ -138,14 +138,18 @@ def main() -> int:
                                 if alive else None),
             "dd_dead_median": (float(statistics.median([r["dd"] for r in dead if r["dd"] is not None]))
                                if dead else None),
-            "n_medians": [float(np.median([r[f"n{i}"] for r in fr])) for i in (1, 2, 3)],
-            "e_medians": [round(float(np.median([r[f"e{i}"] for r in fr])), 2) for i in (1, 2, 3)],
+            "n_medians": [float(np.median([r[f"n{i}"] for r in fr if r[f"n{i}"] is not None]))
+                           if any(r[f"n{i}"] is not None for r in fr) else None
+                           for i in (1, 2, 3)],
+            "e_medians": [round(float(np.median([r[f"e{i}"] for r in fr if r[f"e{i}"] is not None])), 2)
+                          if any(r[f"e{i}"] is not None for r in fr) else None
+                          for i in (1, 2, 3)],
             "phase3_intake_share": round(float(np.median(
                 [r["intake_phases"][2] / t if t > 0 else 0.0 for r, t in zip(fr, total_intake)])), 4),
             "moves_medians": [float(np.median([r["moves_phases"][p] for r in fr])) for p in range(PHASES)],
             "word": word}
     g1 = bool(anchor_deaths == ANCHOR_EXPECT and sum(f["deaths"] for f in fams.values()) >= 40)
-    n3_ok = all(fams[f]["n_medians"][2] > 0 for f in FAMILIES)
+    n3_ok = all((fams[f]["n_medians"][2] or 0) > 0 for f in FAMILIES)
     judged = [w for w in words if w]
     if len(set(judged)) == 1:
         overall = judged[0] if len(judged) >= 2 else "partial_single_family"
