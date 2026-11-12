@@ -13,7 +13,8 @@
   "S4_first_round_external": "system-picked candidate vs baseline on an external band - only external survival delta counts (docs/882 pre-registered, docs/883 reported, two families, train band 2170000 / external band 2169000; registered by docs/882-883 per this file add_rule)",
   "S2_decay_crossover": "do the single-knob candidates differentiate from baseline inside the pure-decay gradient (docs/888 pre-registered, docs/889 reported, two families, band 2174000; registered by docs/888-889 per this file add_rule)",
   "S2_stack_search": "do the remaining knobs stack on top of the confirmed C1 advantage inside the pure-decay gradient (docs/892 pre-registered, docs/893 reported, two families, band 2176000; registered by docs/892-893 per this file add_rule)",
-  "bearing_quantized": "does a direction-snapped bearing retain the rescue - correlation versus precision adjudicated by 45 and 90 degree grid quantization (docs/894 pre-registered, docs/895 reported, three families, band 1866000; registered by docs/894-895 per this file add_rule)"
+  "bearing_quantized": "does a direction-snapped bearing retain the rescue - correlation versus precision adjudicated by 45 and 90 degree grid quantization (docs/894 pre-registered, docs/895 reported, three families, band 1866000; registered by docs/894-895 per this file add_rule)",
+  "signal_config_factorial": "two-by-two factorial of the 2-bit quantized bearing signal and the C1 config under the pure-decay gradient - additive, subadditive or synergistic (docs/896 pre-registered, docs/897 reported, three families, band 1867000; registered by docs/896-897 per this file add_rule)"
  },
  "source": "results/comparison_registry_20261120.json (docs/740); ids copied by script, not by hand",
  "add_rule": "a new id is added only together with the doc that registers it, and it must also enter comparison_registry; this file is append-only"
