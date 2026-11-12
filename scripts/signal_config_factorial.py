@@ -139,8 +139,10 @@ def main() -> int:
     jobs = [(f, BAND + s, a, True) for f in FAMILIES for s in range(SEEDS) for a in ARMS]
     with Pool(6) as pool:
         rows = pool.map(run_one, jobs, chunksize=4)
+        # docs/900: the anchor is defined on seeds 2150000..2150199 (200 lives, expected 36).
+        # Scaling it with SEEDS made a 400-seed run compare 400 lives against an expectation of 36.
         anchor = [pool.apply_async(run_one, (("sparse_short5", 2_150_000 + s, "A", False),))
-                  for s in range(SEEDS)]
+                  for s in range(200)]
         anchor_rows = [h.get() for h in anchor]
 
     anchor_deaths = sum(1 for r in anchor_rows if not r["alive"])
