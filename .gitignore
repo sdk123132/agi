@@ -6,6 +6,12 @@ inbox/
 *.tar.zst
 *.zst
 
+# --- bulk run logs / algorithm-lab scratch: kept local, out of the GitHub backup
+# (owner 2026-11-15: back up code and documents only; logs 893MB + algo_lab 418MB
+#  would exceed GitHub's practical repo size. Nothing here is deleted from disk.)
+logs/
+algo_lab/
+
 # --- environment / runtime ---
 .venv/
 __pycache__/

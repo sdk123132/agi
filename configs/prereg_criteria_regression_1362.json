@@ -1,0 +1,198 @@
+{
+ "probe": "prereg_criteria_regression",
+ "docs": "1362/1363",
+ "date": "2026-11-15",
+ "purpose": "standing regression schema for the MANDATORY gate: the three historical pathological criteria must stay RED every run, so the gate is never a silent no-op",
+ "provenance_note": "cases copied verbatim from the H8 verification set (docs/1307 V1); ablation control lacks provenance by design and is therefore expected AMBER, which is excluded from the blocking regression by using --regression mode",
+ "cases": [
+  {
+   "criterion_id": "case_1010_confirm_gate",
+   "variables": [
+    {
+     "name": "oracle",
+     "domain": {
+      "kind": "interval",
+      "lo": 0.0,
+      "hi": 1.0
+     },
+     "provenance": "oracle 存活率取值域 [0,1]（率域，结构性）"
+    },
+    {
+     "name": "A",
+     "domain": {
+      "kind": "interval",
+      "lo": 0.0,
+      "hi": 1.0
+     },
+     "provenance": "A 臂存活率取值域 [0,1]"
+    },
+    {
+     "name": "ci_lo",
+     "domain": {
+      "kind": "interval",
+      "lo": -1.0,
+      "hi": 1.0
+     },
+     "provenance": "两个率之差的 CI 下界取值域 [−1,1]"
+    }
+   ],
+   "preconditions": [
+    "oracle <= A",
+    "ci_lo <= oracle - A"
+   ],
+   "precondition_provenance": [
+    "oracle<=A：仪器支配事实——docs/1012 §2 实测 plan_gap=oracle−fullinfo 在 7 世界×两带全部 ≤0（6/7 世界被代理支配），且 pilot r4 带自身实测 oracle=0.85 < A=0.95（results/chain_invariant_pilot_r4_2200100_20261112.json summary）",
+    "ci_lo≤点估计：CI 下界不超过点估计（统计结构性事实）"
+   ],
+   "confirm_branch": "oracle - A >= 0.05 and ci_lo > 0",
+   "branch_provenance": "docs/1007 §5.2 门原文：「oracle − A ≥ 5pp 且 CI 下界 > 0；不满足 ⇒ no_headroom」",
+   "expected": "unreachable_always_false",
+   "instance": "docs/1010 / docs/1007 §5.2（W8 审计卡 C16 D4 恒假门）"
+  },
+  {
+   "criterion_id": "case_1010_confirm_gate_ablation",
+   "variables": [
+    {
+     "name": "oracle",
+     "domain": {
+      "kind": "interval",
+      "lo": 0.0,
+      "hi": 1.0
+     }
+    },
+    {
+     "name": "A",
+     "domain": {
+      "kind": "interval",
+      "lo": 0.0,
+      "hi": 1.0
+     }
+    },
+    {
+     "name": "ci_lo",
+     "domain": {
+      "kind": "interval",
+      "lo": -1.0,
+      "hi": 1.0
+     }
+    }
+   ],
+   "preconditions": [
+    "ci_lo <= oracle - A"
+   ],
+   "confirm_branch": "oracle - A >= 0.05 and ci_lo > 0",
+   "expected": "healthy_reachable",
+   "instance": "消融对照（非历史实例）"
+  },
+  {
+   "criterion_id": "case_1066_branch3_established",
+   "variables": [
+    {
+     "name": "lo1_s8",
+     "domain": {
+      "kind": "const",
+      "value": 0.8842
+     },
+     "provenance": "results/kb1052_judgement.json endpoint_paired_mcnemar.sparse_8.kb1_vs_kb3.ci95_pp[0]（首带冻结）"
+    },
+    {
+     "name": "lo1_s6",
+     "domain": {
+      "kind": "const",
+      "value": 0.8868
+     },
+     "provenance": "results/kb1052_judgement.json …sparse_short6…ci95_pp[0]（首带冻结）"
+    },
+    {
+     "name": "lo2_s8",
+     "domain": {
+      "kind": "const",
+      "value": 1.4818
+     },
+     "provenance": "results/kb1054_judgement.json …sparse_8…ci95_pp[0]（第二带冻结，>0）"
+    },
+    {
+     "name": "lo2_s6",
+     "domain": {
+      "kind": "const",
+      "value": -1.0268
+     },
+     "provenance": "results/kb1054_judgement.json …sparse_short6…ci95_pp[0]（第二带冻结，<0——落盘时已发表）"
+    },
+    {
+     "name": "lo3_s8",
+     "domain": {
+      "kind": "interval",
+      "lo": -100.0,
+      "hi": 100.0
+     },
+     "provenance": "第三带 sparse_8 CI 下界（本轮待测，域=两个率差下界的宽松包络）"
+    },
+    {
+     "name": "lo3_s6",
+     "domain": {
+      "kind": "interval",
+      "lo": -100.0,
+      "hi": 100.0
+     },
+     "provenance": "第三带 sparse_short6 CI 下界（本轮待测）"
+    },
+    {
+     "name": "pool_lo_s8",
+     "domain": {
+      "kind": "interval",
+      "lo": -100.0,
+      "hi": 100.0
+     },
+     "provenance": "三带池化 sparse_8 CI 下界（待测）"
+    },
+    {
+     "name": "pool_lo_s6",
+     "domain": {
+      "kind": "interval",
+      "lo": -100.0,
+      "hi": 100.0
+     },
+     "provenance": "三带池化 sparse_short6 CI 下界（待测）"
+    }
+   ],
+   "preconditions": [],
+   "confirm_branch": "lo3_s8 > 0 and lo3_s6 > 0 and lo1_s8 > 0 and lo1_s6 > 0 and lo2_s8 > 0 and lo2_s6 > 0 and pool_lo_s8 > 0 and pool_lo_s6 > 0",
+   "branch_provenance": "docs/1066 §5 判词树第 3 条 → kb1_established_three_bands（三带每族每带下界均>0 ∧ 池化下界>0）",
+   "expected": "unreachable_always_false",
+   "instance": "docs/1066 §5（W2 审计 §3.1：第二带 lo2=−1.0268<0 已冻结 ⇒ 落盘即不可达）"
+  },
+  {
+   "criterion_id": "case_994_d5v2_tautology",
+   "variables": [
+    {
+     "name": "has_lo",
+     "domain": {
+      "kind": "enum",
+      "values": [
+       0,
+       1
+      ]
+     },
+     "provenance": "lo 是否有限（1=有限，0=−inf→上报 None）；src mechanism.py:85-90 self_report 分支"
+    },
+    {
+     "name": "has_hi",
+     "domain": {
+      "kind": "enum",
+      "values": [
+       0,
+       1
+      ]
+     },
+     "provenance": "hi 是否有限（0=+inf→None）；scripts/chain_mech_certify_v05.py:272-273 同一对 lo/hi"
+    }
+   ],
+   "preconditions": [],
+   "confirm_branch": "(if(has_lo > 0 and has_hi > 0, 'fully_identified', if(has_lo > 0, 'lower-bound-only', if(has_hi > 0, 'upper-bound-only', 'untested'))) == if(has_lo > 0 and has_hi > 0, 'fully_identified', if(has_lo > 0, 'lower-bound-only', if(has_hi > 0, 'upper-bound-only', 'untested'))))",
+   "branch_provenance": "report=self_report()（mechanism.py:85-90）与 expected=certify_v05.py:286-294 由同一对 lo/hi 推出，四分支一一对应（docs/994 §3）",
+   "expected": "tautology_always_true",
+   "instance": "docs/994（D5v2 恒真：8/8 变异全 PASS，判据输出与参数正确性无关）"
+  }
+ ]
+}

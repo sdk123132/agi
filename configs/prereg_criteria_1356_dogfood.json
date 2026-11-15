@@ -1,0 +1,54 @@
+{
+ "probe": "prereg_criteria_dogfood",
+ "docs": "1356/1357",
+ "date": "2026-11-15",
+ "source_prereg": "docs/1350 (F1 rebase merge fix), criteria D5 and width-guard",
+ "translation_note": "Only the interval-satisfiability part of each criterion is formalised. Bit-for-bit product comparison (D1), pytest exit code (D4) and zero-drift (D3) are NOT formalised and remain manual checks per docs/1283 five items.",
+ "cases": [
+  {
+   "criterion_id": "d5_stale_overwrite_narrows",
+   "instance": "docs/1350 D5 defect-existence witness: after a stale overwrite the interval can be strictly narrower (lower bound moves up)",
+   "variables": [
+    {"name": "lo_before", "domain": {"kind": "interval", "lo": -5.0, "hi": 0.0},
+     "provenance": "energy delta lower bound before the second widen; forage/move deltas are non-positive in this device, range taken from the witnessed [-2,-1] case widened to a safe envelope"},
+    {"name": "lo_after", "domain": {"kind": "interval", "lo": -5.0, "hi": 0.0},
+     "provenance": "energy delta lower bound after the stale overwrite; same envelope as lo_before, independent free variable because the overwrite recomputes from the proposal snapshot"},
+    {"name": "hi_after", "domain": {"kind": "interval", "lo": -5.0, "hi": 0.0},
+     "provenance": "energy delta upper bound after the overwrite; same envelope"}
+   ],
+   "preconditions": ["lo_after <= hi_after"],
+   "precondition_provenance": ["an interval must have lo <= hi to be a well-formed Effect (structural fact of chain/types.py Effect)"],
+   "confirm_branch": "lo_after > lo_before",
+   "branch_provenance": "docs/1350 D5 / docs/1351 §2: the default overwrite made [-2,-1] become [-1,-0.5], i.e. the lower bound moved UP, which is exactly the narrowing witness. This branch asks whether such a narrowing is reachable at all.",
+   "expected": "healthy_reachable"
+  },
+  {
+   "criterion_id": "width_guard_over_cap_reachable",
+   "instance": "docs/1350 §2 width guard: the hull may exceed max_width, so the guard branch must be reachable (not dead code)",
+   "variables": [
+    {"name": "merged_width", "domain": {"kind": "interval", "lo": 0.0, "hi": 10.0},
+     "provenance": "width of the hull of current and candidate intervals; non-negative by construction (Effect.width is a sum of two non-negative spans), envelope 0..10 covers observed 2.5 and beyond"},
+    {"name": "max_width", "domain": {"kind": "interval", "lo": 0.0, "hi": 5.0},
+     "provenance": "ChainLearner.max_width, default MAX_CLAIM_WIDTH=2.5 from world action costs (passive 1.0 + move 1.5); treated as free within 0..5 because it is a constructor parameter"}
+   ],
+   "preconditions": [],
+   "precondition_provenance": [],
+   "confirm_branch": "merged_width > max_width",
+   "branch_provenance": "docs/1350 §2: when the hull width exceeds max_width the fix keeps the current value. This branch asks whether that guard can ever fire.",
+   "expected": "healthy_reachable"
+  },
+  {
+   "criterion_id": "d1_bitwise_equality_out_of_scope",
+   "instance": "docs/1350 D1 bit-for-bit equality of two runs -- deliberately beyond the detector's affine/interval class (uses a non-affine function)",
+   "variables": [
+    {"name": "x", "domain": {"kind": "interval", "lo": 0.0, "hi": 4.0},
+     "provenance": "placeholder standing for a product-derived statistic; the real D1 compares two recorded runs field by field, which is not an interval-satisfiability question"}
+   ],
+   "preconditions": [],
+   "precondition_provenance": [],
+   "confirm_branch": "sqrt(x) > 1.5",
+   "branch_provenance": "DELIBERATE out-of-scope probe: sqrt is non-affine, so the detector must report undecidable_out_of_scope rather than a definite verdict. D1 itself stays a manual/product comparison check.",
+   "expected": "undecidable_out_of_scope"
+  }
+ ]
+}

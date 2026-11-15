@@ -84,7 +84,8 @@ class CuriosityAgent:
 
     def __init__(self, config, carry: dict | None = None, plan: bool = True,
                  sweep_cutoff: float = 0.95, room_walk: bool = False,
-                 marginal_pricing: bool = False, rest_floor: bool = False,
+                 marginal_pricing: bool = False, marginal_frontier: bool = False,
+                 rest_floor: bool = False,
                  frontier_value_v2: bool = False,
                  frontier_horizon_mult: float = 1.0,
                  frontier_value_w: tuple | None = None,
@@ -131,8 +132,42 @@ class CuriosityAgent:
                  stuck_escape: bool = False, escape_k: int = 3,
                  deep_sweep: bool = False, deep_sweep_mode: str = "priced",
                  deep_sweep_h: int = 12, miss_cooldown: int = 0,
-                 oracle_depart: bool = False):
+                 oracle_depart: bool = False,
+                 explore_reserve: bool = False, reserve_scale: float = 1.0,
+                 reserve_requires_chain: bool = False,
+                 harvest_first: bool = False, explore_first: bool = False,
+                 frontier_rho_field: bool = False,
+                 rho_field_fallback: str = "gf",
+                 frontier_rho_prior: str = "none"):
         self.cfg = config
+        # docs/1016: reserve the harvest tour out of the affordable move budget
+        # before paying for exploration. Off -> decision body unchanged.
+        # reserve_scale exists only for the C6 mutation check (x10 / x0).
+        self.explore_reserve = explore_reserve
+        self.reserve_scale = float(reserve_scale)
+        # docs/1017: a reservation needs an alternative to ration against. With
+        # no affordable harvest option, exploring is the only action that can
+        # make the world feasible, so the gate must not veto it (docs/1016 §7.4).
+        self.reserve_requires_chain = reserve_requires_chain
+        # docs/1018: zero-parameter limit of the reserve gate -- affordable known
+        # food always wins over exploring. explore_first is its mirror image and
+        # exists only as the C6 discrimination arm.
+        self.harvest_first = harvest_first
+        self.explore_first = explore_first
+        # docs/1021: two isolated channels onto the dead density field. The flag
+        # only changes the whether-channel density read; the ranking keys only
+        # change the where-channel. Off -> decision body unchanged.
+        self.frontier_rho_field = frontier_rho_field
+        self.rho_field_fallback = str(rho_field_fallback)
+        # docs/1024: "pos" gives cells WITHOUT a field entry a position-dependent
+        # prior (the _deposit kernel evaluated at the candidate centre, max over
+        # discoveries, blended by the same s_eff discriminator _rho_field uses),
+        # so the field_cells ranking key no longer degenerates to `cells` when
+        # every candidate lacks evidence. It only takes effect THROUGH the
+        # field_cells / field_cells_mirror ranking keys (the where channel);
+        # with frontier_pick="cells" it is inert by construction. Default
+        # "none" -> the fallback lambda below is byte-identical to docs/1021.
+        self.frontier_rho_prior = str(frontier_rho_prior)
         # docs/391: the switch is stored once on self; reset() only clears the
         # per-life escape state, so a restarted life keeps the arm it was built in.
         self.stuck_escape = stuck_escape
@@ -260,6 +295,18 @@ class CuriosityAgent:
         # (b) rest_floor: add "stand still until death" as a third option in
         #     the remaining-life comparison; act only if it beats the floor.
         self.marginal_pricing = marginal_pricing
+        # docs/1011 (REFUTED): extend marginal (move-surcharge) pricing to the
+        # frontier sweep VALUE. The harvest chain (:1307) and gamble (:1754)
+        # price trips at the move surcharge when marginal_pricing is on; this
+        # flag did the same for the frontier branch (:1585). Prediction was
+        # "cheaper exploration -> more discovery -> survival"; measured the
+        # opposite (registered -.1375 / independent -.2500, p_body 0/80 both):
+        # in high-passive worlds extra exploration burns the energy the body
+        # cannot spare. Marginal pricing fits CERTAIN-payoff harvest, not
+        # UNCERTAIN-payoff exploration; full frontier price is useful
+        # conservatism against the optimistic new_cells*rho*meal estimate.
+        # Default False keeps v0.11/v0.14 byte-identical; gate stays full cost.
+        self.marginal_frontier = marginal_frontier
         # docs/528: calibrated frontier value. docs/527 measured the default formula
         # over-estimating the energy a sweep actually yields by 2.2-3.8x, and the error
         # grows with resource density because eating is cap-limited: a sweep buys about
@@ -447,6 +494,14 @@ class CuriosityAgent:
         self.hazs: dict[str, dict] = {}      # id -> x,y,n
         self.obs_cells: dict[tuple[int, int], int] = {}
         self.frontier: set[tuple[int, int]] = set()
+        # docs/1014: boustrophedon coverage plan, only read when
+        # frontier_pick in ("lanes", "lanes_nearest"). Built lazily per life.
+        self._lane_r = None
+        self._lane_plan: list = []
+        self._lane_i = 0
+        # docs/1016: (surplus, steps_needed) per gated step; only written when
+        # explore_reserve is on.
+        self.reserve_trace: list = []
         self.depleted: set[str] = set()
         self.discovered = 0
         self.new_cells_seen = 0
@@ -628,6 +683,53 @@ class CuriosityAgent:
             _trace_row.append(_added)
             self.gate_trace.append(tuple(_trace_row))
 
+    def _build_lanes(self, r: float) -> None:
+        """docs/1014: standard boustrophedon coverage plan (Choset & Pignon 1997;
+        Galceran & Carreras, RAS 2013). Lane spacing 2r-1 is the conservative
+        form of the disk-sampling bound sqrt(4r^2-1); zero fitted parameters."""
+        spacing = max(1.0, 2.0 * r - 1.0)
+        lanes: list[float] = []
+        y = max(0.5, r - 2.0)
+        while True:
+            lanes.append(min(y, GRID_N - 0.5))
+            if y + r >= GRID_N - 0.5:
+                break
+            y += spacing
+        plan = []
+        for k, ly in enumerate(lanes):
+            xs = [0.5 + i for i in range(GRID_N)]
+            if k % 2:
+                xs.reverse()
+            for cx in xs:
+                disk = frozenset(
+                    (i, j)
+                    for i in range(max(0, int(cx - r)), min(GRID_N - 1, int(cx + r)) + 1)
+                    for j in range(max(0, int(ly - r)), min(GRID_N - 1, int(ly + r)) + 1)
+                    if math.hypot(i + 0.5 - cx, j + 0.5 - ly) <= r
+                )
+                plan.append((cx, ly, disk))
+        self._lane_r = r
+        self._lane_plan = plan
+        self._lane_i = 0
+
+    def _lane_points(self, pos, nearest: bool) -> list:
+        """Next unfinished waypoint(s) of the coverage plan. obs_cells only
+        grows, so a waypoint whose disk is fully observed is skipped forever."""
+        if self._lane_r != self.sensor_r:
+            self._build_lanes(self.sensor_r)
+        plan = self._lane_plan
+        i = self._lane_i
+        while i < len(plan) and plan[i][2].issubset(self.obs_cells):
+            i += 1
+        self._lane_i = i
+        if i >= len(plan):
+            return []
+        if nearest:
+            rest = [p for p in plan[i:] if not p[2].issubset(self.obs_cells)]
+            rest.sort(key=lambda p: math.hypot(p[0] - pos[0], p[1] - pos[1]))
+            return [(p[0], p[1]) for p in rest[:self.top_k_frontier]]
+        return [(plan[i][0], plan[i][1])]
+
     def _perceive(self, obs: Observation) -> None:
         self.t = obs.step
         pos = obs.position
@@ -766,6 +868,25 @@ class CuriosityAgent:
             ratio = min(self.field_ratio_cap, e / e_mean)
             out[cell] = rho_g * ((1 - s_eff) + s_eff * ratio)
         return out
+
+    def _s_eff(self) -> float:
+        """docs/1024: the dispersion discriminator of _rho_field, verbatim.
+
+        Extracted verbatim (same statements, same order) so the position prior
+        can reuse it without touching the dead reader above. When n < 2 the
+        field itself trusts no shape (min(1, n/6) = 0), and so does this.
+        """
+        n = self.discovered
+        s_eff = 0.0
+        if n >= 2:
+            pts = [(m["x"], m["y"]) for m in self.ents.values()]
+            d_nn = statistics.fmean(min(
+                math.hypot(p[0] - b[0], p[1] - b[1])
+                for b in pts if b is not p) for p in pts)
+            d_exp = 0.5 * math.sqrt(400.0 / n)
+            s_eff = FIELD_SHRINK * min(1.0, max(0.0, d_exp / max(d_nn, 1e-9) - 1.0))
+        s_eff *= min(1.0, n / 6.0)
+        return s_eff
 
     def _fit_sense(self, samples: list) -> float | None:
         """docs/136: least-misclassification step fit, tie to the SMALLER t.
@@ -1529,14 +1650,57 @@ class CuriosityAgent:
         )
 
         if _sweep_ok and self.frontier and self.rho_hat() > 0:
+            # docs/1021: _rho_field is a pure read of per-life state, so computing
+            # it once here is semantically identical to computing it per candidate.
+            _use_field = (self.frontier_rho_field
+                          or self.frontier_pick in ("field_cells", "field_cells_mirror"))
+            _fld = self._rho_field() if _use_field else {}
+            _rho_g = self.rho_value()
+            _fb = (_rho_g if self.rho_field_fallback == "gf"
+                   else min(_fld.values())) if _fld else _rho_g
+            _rl = ((lambda cx, cy: _fld.get((int(cx - 0.5), int(cy - 0.5)), _fb))
+                   if _fld else (lambda cx, cy: _rho_g))
+            # docs/1024: position-dependent prior for cells WITHOUT a field
+            # entry. K(cell) = max over discovered entities of the _deposit
+            # kernel exp(-d^2 / (2*SIGMA^2)) evaluated between the candidate
+            # centre and the entity EWMA position; prior = rho_g * ((1-s_eff)
+            # + s_eff * K) with the verbatim _s_eff() discriminator. Zero new
+            # constants (KERNEL_SIGMA, FIELD_SHRINK, the discriminator formula
+            # and rho_value are all pre-existing and frozen). With s_eff = 0
+            # (uniform belief, n < 2) the prior is rho_g everywhere, i.e. it
+            # degenerates to the old constant fallback exactly like docs/1021.
+            # Cells WITH a field entry keep the field value; only the
+            # no-entry branch of _rl changes. Off -> nothing here runs.
+            if self.frontier_rho_prior == "pos" and _fld and self.ents:
+                _ppts = [(m["x"], m["y"]) for m in self.ents.values()]
+                _ps = self._s_eff()
+                _psg2 = 2.0 * KERNEL_SIGMA * KERNEL_SIGMA
+                _prg = _rho_g
+
+                def _pos_prior(cx, cy, _pp=_ppts, _ps=_ps, _pg=_psg2, _pr=_prg):
+                    k = 0.0
+                    for px, py in _pp:
+                        d2 = (cx - px) ** 2 + (cy - py) ** 2
+                        e = math.exp(-d2 / _pg)
+                        if e > k:
+                            k = e
+                    return _pr * ((1.0 - _ps) + _ps * k)
+
+                _rl = (lambda cx, cy, _g=_fld.get, _p=_pos_prior:
+                       _g((int(cx - 0.5), int(cy - 0.5)), _p(cx, cy)))
             _cands = []
             nearest = sorted(
                 self.frontier,
                 key=lambda c: math.hypot(c[0] + 0.5 - pos[0], c[1] + 0.5 - pos[1]),
             )[:self.top_k_frontier]
             r = self.sensor_r
-            for (i, j) in nearest:
-                cx, cy = i + 0.5, j + 0.5
+            # docs/1014: "lanes" swaps the candidate SET for a systematic
+            # coverage path; every gate, price and comparison below is unchanged.
+            if self.frontier_pick in ("lanes", "lanes_nearest"):
+                _pts = self._lane_points(pos, self.frontier_pick == "lanes_nearest")
+            else:
+                _pts = [(i + 0.5, j + 0.5) for (i, j) in nearest]
+            for (cx, cy) in _pts:
                 d = math.hypot(cx - pos[0], cy - pos[1])
                 steps = math.ceil(d / self.stride_plan)
                 new_cells = sum(
@@ -1567,14 +1731,18 @@ class CuriosityAgent:
                 elif self.frontier_value_hook is not None:
                     _gross = self.frontier_value_hook(new_cells, steps, d, self, energy) * self.meal
                 else:
-                    _gross = new_cells * self.rho_value() * self.meal
+                    _gross = (new_cells * _rl(cx, cy) * self.meal
+                              if self.frontier_rho_field
+                              else new_cells * self.rho_value() * self.meal)
                 # docs/532: the value is a ticket of a measured maturity (~30 steps, docs/531).
                 # `frontier_horizon_mult` stretches that ticket to a longer horizon without
                 # touching the cost term; 1.0 keeps every existing result bit-identical.
                 # docs/535: the fitted-weight branch already returns energy units, so it must
                 # not be scaled or charged again.
                 if self.frontier_value_w is None:
-                    value = _gross * self.frontier_horizon_mult - steps * self.step_cost
+                    _fprice = (steps * self.cfg.move_energy_cost * self.price_scale
+                               if self.marginal_frontier else steps * self.step_cost)
+                    value = _gross * self.frontier_horizon_mult - _fprice
                 if steps * self.step_cost < energy - 0.5:
                     _cands.append((value, steps, new_cells,
                                    energy - steps * self.step_cost, cx, cy))
@@ -1590,6 +1758,15 @@ class CuriosityAgent:
                              else max(_pool, key=lambda c: c[1]))
                 elif _m == "cells":
                     _best = max(_cands, key=lambda c: c[2])
+                elif _m == "field_cells":
+                    _best = max(_cands, key=lambda c: c[2] * _rl(c[4], c[5]))
+                elif _m == "field_cells_mirror":
+                    _best = max(_cands,
+                                key=lambda c: c[2] * max(0.0, 2.0 * _rho_g - _rl(c[4], c[5])))
+                elif _m in ("lanes", "lanes_nearest"):
+                    # docs/1014: plan order (committed sweep) / nearest order.
+                    # _cands preserves the order _lane_points returned.
+                    _best = _cands[0]
                 elif _m in ("rate", "rate_rt"):
                     # docs/610 (L2, owner-approved 2026-11-17): a structural candidate
                     # with zero fitted parameters.  score = new_cells * rho_hat / (steps + 1)
@@ -1614,6 +1791,57 @@ class CuriosityAgent:
                     _best = max(_cands, key=lambda c: c[3])
                 if _best is not None:
                     front_value, front_target = _best[0], (_best[4], _best[5])
+
+        # docs/1016: budget feasibility, applied AFTER pricing so no price is
+        # touched (docs/1011 showed re-pricing exploration backfires). Reserve
+        # the harvest tour of known food; explore only with the surplus.
+        if self.explore_reserve and front_target is not None \
+                and (chain_first is not None or not self.reserve_requires_chain):
+            _p = max(self.cfg.passive_energy_cost, 1e-9)
+            _m = max(self.cfg.move_energy_cost, 1e-9)
+            _t_left = max(0, HORIZON - self.t)
+            _known = 0.0
+            _pts = []
+            for _eid, _e in self.ents.items():
+                if _eid in self.depleted or _e["rem"] <= 0 \
+                        or self.t < _e.get("cool", 0):
+                    continue
+                _known += self._rem_of(_e)
+                _pts.append((_e["x"], _e["y"]))
+            _hidden = (self.rho_hat() * (GRID_N * GRID_N - len(self.obs_cells))
+                       * self.meal)
+            _afford = (energy + _known + _hidden - _p * _t_left) / _m
+            _cx, _cy = pos
+            _tour = 0.0
+            while _pts:
+                _k = min(range(len(_pts)),
+                         key=lambda i: math.hypot(_pts[i][0] - _cx,
+                                                  _pts[i][1] - _cy))
+                _nx, _ny = _pts.pop(_k)
+                _tour += math.ceil(math.hypot(_nx - _cx, _ny - _cy)
+                                   / self.stride_plan)
+                _cx, _cy = _nx, _ny
+            _surplus = _afford - _tour * self.reserve_scale
+            _need = math.ceil(math.hypot(front_target[0] - pos[0],
+                                         front_target[1] - pos[1])
+                              / self.stride_plan)
+            self.reserve_trace.append((_surplus, _need))
+            if _surplus < _need:
+                self.census["reserve_block"] += 1
+                front_target = None
+                front_value = 0.0
+
+        # docs/1018: exploit-before-explore with no constant at all. Known
+        # affordable food suppresses the frontier option; the reverse arm is the
+        # same suppression in the other direction, used only to show the
+        # criterion can fail.
+        if self.harvest_first and chain_first is not None and front_target is not None:
+            self.census["harvest_first_block"] += 1
+            front_target = None
+            front_value = 0.0
+        if self.explore_first and front_target is not None and chain_first is not None:
+            self.census["explore_first_block"] += 1
+            chain_first = None
 
         chain_eff = chain_value * self._alpha("chain")
         front_eff = front_value * self._alpha("frontier")

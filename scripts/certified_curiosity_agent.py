@@ -1,0 +1,228 @@
+"""Stage3 hybrid (docs/1060): certification as a HARD CONSTRAINT on the strong
+CuriosityAgent decision layer, with drift-triggered invalidation.
+
+Design (Stage2 docs/1059 conclusions):
+  - keep the FULL v0.15 decision (_act unchanged); certification only VETOES a
+    FORAGE that is certified OUT at the current position, redirecting to a
+    sound-region navigation. It never replaces the decision layer.
+  - certification beliefs are invalidated when the dual-signal drift trigger
+    fires (same frozen rule as multitrig1039: A miss-surge OR B discovery-
+    confirmation collapse, K=3, window=100, clip=2.0). This implements
+    "certification must be revocable" (docs/1059 s6).
+
+scripts-layer, DEFAULT OFF (certify_constraint=False => pure CuriosityAgent,
+bit-identical). src/ and curiosity_exploration.py are NOT modified.
+"""
+from __future__ import annotations
+
+import math
+
+from viability_agi.environment import Action, ActionType
+
+from curiosity_exploration import CuriosityAgent
+from invariant_chain_agent import ConvexRegion
+import multitrig1039_device as D
+
+TRIG_K = D.TRIG_K
+TRIG_WINDOW = D.TRIG_WINDOW
+CONTRA_CLIP = D.CONTRA_CLIP
+
+
+class CertifiedCuriosityAgent(CuriosityAgent):
+    def __init__(self, config, certify_constraint: bool = False,
+                 drift_invalidate: bool = True, n_poly: int = 32, **kw):
+        super().__init__(config, **kw)
+        self.certify_constraint = bool(certify_constraint)
+        self.drift_invalidate = bool(drift_invalidate)
+        self.n_poly = n_poly
+        self.r = float(config.interaction_radius)
+        self.R = float(config.sensor_radius)
+        self._cert_reset()
+        self._trig_events = []
+        self._trig_contra = []
+        self._trig_ledger = []
+
+    def _cert_reset(self):
+        self.c_obs = {}
+        self.c_remaining = {}
+        self.c_regions = {}
+        self.c_regions_in = {}
+        self.c_consumed = set()
+        self.c_miss = []
+        self.c_last_vis = {}
+        self.c_last_invis = {}
+        self.c_known = set()
+        self.cert_claims = []
+        self.n_veto = 0
+        self.n_cert_in = 0
+        self.n_cert_out = 0
+
+    # ---- region helpers (dual domain) ----------------------------------------
+    def _reg(self, eid):
+        if eid not in self.c_regions:
+            self.c_regions[eid] = ConvexRegion(
+                (0.0, 0.0, self.cfg.width, self.cfg.height), self.n_poly)
+        return self.c_regions[eid]
+
+    def _reg_in(self, eid):
+        if eid not in self.c_regions_in:
+            self.c_regions_in[eid] = ConvexRegion(
+                (0.0, 0.0, self.cfg.width, self.cfg.height), self.n_poly)
+        return self.c_regions_in[eid]
+
+    def _flip(self, eid, p_in, p_out, step):
+        ax = 2.0 * (p_out[0] - p_in[0])
+        ay = 2.0 * (p_out[1] - p_in[1])
+        rhs = (p_out[0] ** 2 + p_out[1] ** 2) - (p_in[0] ** 2 + p_in[1] ** 2)
+        anchor = {"kind": "visibility_flip", "step": step,
+                  "p_visible": list(p_in), "p_invisible": list(p_out)}
+        self._reg(eid).clip(ax, ay, rhs, anchor)
+        self._reg_in(eid).clip(ax, ay, rhs, dict(anchor, domain="in"))
+
+    def _clip_disk_in(self, eid, p, r, anchor):
+        reg = self._reg_in(eid)
+        n = self.n_poly
+        ap = r * math.cos(math.pi / n)
+        for k in range(n):
+            ang = 2.0 * math.pi * (k + 0.5) / n
+            ax, ay = math.cos(ang), math.sin(ang)
+            reg.clip(ax, ay, ax * p[0] + ay * p[1] + ap, anchor)
+            if reg.empty:
+                return
+
+    # ---- observation: certification intake + signal B ------------------------
+    def _perceive(self, obs):
+        if self.certify_constraint:
+            for e in obs.visible_resources:
+                m = self.ents.get(e.entity_id)
+                if m is not None and math.hypot(e.x - m["x"], e.y - m["y"]) > CONTRA_CLIP:
+                    self._trig_contra.append(obs.step)
+        super()._perceive(obs)
+        if not self.certify_constraint:
+            return
+        p = tuple(obs.position)
+        seen = {}
+        for e in obs.visible_resources:
+            seen[e.entity_id] = (e.x, e.y)
+            self.c_obs.setdefault(e.entity_id, []).append((e.x, e.y, obs.step))
+            if e.remaining_energy is not None:
+                self.c_remaining[e.entity_id] = e.remaining_energy
+            self.c_known.add(e.entity_id)
+        for eid, p1 in list(self.c_last_vis.items()):
+            if eid in seen or eid in self.c_consumed:
+                continue
+            self._flip(eid, p1, p, obs.step)
+        for eid in seen:
+            p2 = self.c_last_invis.get(eid)
+            if p2 is not None and eid not in self.c_consumed:
+                self._flip(eid, p, p2, obs.step)
+        for eid in seen:
+            self.c_last_vis[eid] = p
+            self.c_last_invis.pop(eid, None)
+        for eid in list(self.c_last_vis):
+            if eid not in seen:
+                del self.c_last_vis[eid]
+        for eid in self.c_known:
+            if eid not in seen:
+                self.c_last_invis[eid] = p
+
+    # ---- certification claim --------------------------------------------------
+    def _miss_at(self, p):
+        return any(abs(p[0] - m[0]) <= 1e-9 and abs(p[1] - m[1]) <= 1e-9
+                   for m in self.c_miss)
+
+    def _claim(self, eid, p):
+        if eid in self.c_consumed:
+            return "amb"
+        if self._miss_at(p):
+            return "out"
+        ri = self.c_regions_in.get(eid)
+        if ri is not None and not ri.empty and ri.max_dist(p) <= self.r:
+            return "in"
+        ro = self.c_regions.get(eid)
+        if ro is not None and not ro.empty and ro.min_dist(p) > self.r:
+            return "out"
+        return "amb"
+
+    # ---- decision: strong layer + certification veto --------------------------
+    def act(self, obs):
+        action = super().act(obs)
+        if not self.certify_constraint or action.kind != ActionType.FORAGE:
+            return action
+        p = tuple(obs.position)
+        eid = self._last_forage_id
+        if eid is None:
+            return action
+        c = self._claim(eid, p)
+        self.cert_claims.append({"step": obs.step, "eid": eid, "claim": c,
+                                 "p": list(p)})
+        if c == "in":
+            self.n_cert_in += 1
+            return action
+        if c == "out":
+            self.n_cert_out += 1
+            self.n_veto += 1
+            ro = self.c_regions.get(eid)
+            cands = []
+            if ro is not None and not ro.empty:
+                cands = list(ro.poly)
+                cen = ro.centroid()
+                if cen is not None:
+                    cands.append(cen)
+            cands = [q for q in cands
+                     if not self._miss_at(q)
+                     and math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6]
+            if cands:
+                q = min(cands, key=lambda z: math.hypot(z[0] - p[0], z[1] - p[1]))
+                return self._move_toward(p, q[0], q[1])
+            return Action.rest()
+        return action
+
+    # ---- learning: bite intake + signal A + drift invalidation ----------------
+    def learn_step(self, action, info, obs):
+        if not self.certify_constraint:
+            super().learn_step(action, info, obs)
+            return
+        miss_before = sum(m["misses"] for m in self.ents.values())
+        super().learn_step(action, info, obs)
+        miss_after = sum(m["misses"] for m in self.ents.values())
+        p = tuple(obs.position)
+        if action.kind == ActionType.FORAGE:
+            eid = info.get("consumed_resource_id")
+            gain = float(info.get("energy_gained", 0.0) or 0.0)
+            headroom_ok = obs.energy < self.cfg.max_energy
+            if eid is not None:
+                anchor = {"kind": "bite_landed", "step": obs.step, "p": list(p)}
+                self._reg(eid).clip_disk(p, self.r, dict(anchor, domain="out"))
+                self._clip_disk_in(eid, p, self.r, dict(anchor, domain="in"))
+                rem = self.c_remaining.get(eid)
+                if rem is not None:
+                    rem -= gain
+                    self.c_remaining[eid] = rem
+                    if rem <= 0.0:
+                        self.c_consumed.add(eid)
+            elif headroom_ok:
+                self.c_miss.append((p[0], p[1]))
+        ev = None
+        if action.kind.value == "forage" and float(info.get("energy_gained", 0.0) or 0.0) <= 0.0:
+            ev = "hard_miss"
+        elif action.kind.value == "move" and miss_after > miss_before:
+            ev = "chase_miss"
+        if ev is not None:
+            self._trig_events.append(self.t)
+        cut = self.t - TRIG_WINDOW
+        if self._trig_events and self._trig_events[0] <= cut:
+            self._trig_events[:] = [e for e in self._trig_events if e > cut]
+        if self._trig_contra and self._trig_contra[0] <= cut:
+            self._trig_contra[:] = [e for e in self._trig_contra if e > cut]
+        if len(self._trig_events) >= TRIG_K or len(self._trig_contra) >= TRIG_K:
+            self._invalidate()
+
+    def _invalidate(self):
+        self._trig_ledger.append({"step": self.t,
+                                  "a": len(self._trig_events),
+                                  "b": len(self._trig_contra)})
+        self._trig_events[:] = []
+        self._trig_contra[:] = []
+        if self.drift_invalidate:
+            self._cert_reset()

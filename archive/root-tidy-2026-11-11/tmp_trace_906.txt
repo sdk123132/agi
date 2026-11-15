@@ -1,0 +1,182 @@
+﻿t=  1 E= 50.0-> 46.5 front     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=   0.0 known=0 disc=0/24 cells=33
+t=  2 E= 46.5-> 43.0 front     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=   0.0 known=0 disc=0/24 cells=39
+t=  3 E= 43.0-> 39.5 front     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=   0.0 known=0 disc=0/24 cells=47
+t=  4 E= 39.5-> 36.0 front     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=   0.0 known=0 disc=0/24 cells=56
+t=  5 E= 36.0-> 32.5 front     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=   0.0 known=0 disc=0/24 cells=58
+t=  6 E= 32.5-> 29.0 front     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=   0.0 known=0 disc=0/24 cells=61
+t=  7 E= 29.0-> 25.5 front     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=   0.0 known=0 disc=0/24 cells=66
+t=  8 E= 25.5-> 22.0 front     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=   0.0 known=0 disc=0/24 cells=74
+t=  9 E= 22.0-> 18.5 chain     chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=2 disc=2/24 cells=82
+t= 10 E= 18.5-> 15.0 chain     chain= food-7 rem=25.0 cval=  25.5 csteps=  9 left_mem=  50.0 known=2 disc=2/24 cells=88
+t= 11 E= 15.0-> 11.5 chain     chain= food-7 rem=25.0 cval=  25.5 csteps=  9 left_mem=  75.0 known=3 disc=3/24 cells=93
+t= 12 E= 11.5->  8.0 chain     chain= food-7 rem=25.0 cval=  47.0 csteps= 11 left_mem=  75.0 known=3 disc=3/24 cells=97
+t= 13 E=  8.0-> 31.5 forage    chain= food-7 rem= 0.0 cval=  50.5 csteps= 10 left_mem=  75.0 known=4 disc=4/24 cells=106
+t= 14 E= 31.5-> 28.0 chain     chain=food-20 rem=25.0 cval=  33.0 csteps= 15 left_mem=  75.0 known=4 disc=4/24 cells=106
+t= 15 E= 28.0-> 24.5 chain     chain=food-20 rem=25.0 cval=  36.5 csteps= 14 left_mem=  75.0 known=4 disc=4/24 cells=108
+t= 16 E= 24.5-> 21.0 chain     chain=food-20 rem=25.0 cval=  40.0 csteps= 13 left_mem= 100.0 known=5 disc=5/24 cells=112
+t= 17 E= 21.0-> 44.5 forage    chain=food-20 rem= 0.0 cval=  61.0 csteps=  7 left_mem=  75.0 known=5 disc=5/24 cells=116
+t= 18 E= 44.5-> 41.0 chain     chain=food-19 rem=25.0 cval=  36.0 csteps=  6 left_mem=  75.0 known=5 disc=5/24 cells=116
+t= 19 E= 41.0-> 37.5 chain     chain=food-19 rem=25.0 cval=  39.5 csteps=  5 left_mem= 100.0 known=6 disc=6/24 cells=123
+t= 20 E= 37.5-> 61.0 forage    chain=food-19 rem= 0.0 cval=  48.5 csteps=  9 left_mem= 100.0 known=7 disc=7/24 cells=128
+t= 21 E= 61.0-> 57.5 chain     chain= food-0 rem=25.0 cval=  32.0 csteps= 10 left_mem= 100.0 known=7 disc=7/24 cells=128
+t= 22 E= 57.5-> 54.0 chain     chain= food-0 rem=25.0 cval=  35.5 csteps=  9 left_mem= 100.0 known=7 disc=7/24 cells=133
+t= 23 E= 54.0-> 77.5 forage    chain= food-0 rem= 0.0 cval=  39.0 csteps=  8 left_mem=  75.0 known=7 disc=7/24 cells=137
+t= 24 E= 77.5-> 74.0 chain     chain=food-14 rem=25.0 cval=  15.5 csteps=  7 left_mem=  75.0 known=7 disc=7/24 cells=137
+t= 25 E= 74.0-> 70.5 chain     chain=food-14 rem=25.0 cval=  19.0 csteps=  6 left_mem=  75.0 known=7 disc=7/24 cells=143
+t= 26 E= 70.5-> 67.0 chain     chain=food-14 rem=25.0 cval=  22.5 csteps=  5 left_mem= 100.0 known=8 disc=8/24 cells=148
+t= 27 E= 67.0-> 90.5 forage    chain=food-14 rem= 0.0 cval=  26.0 csteps=  4 left_mem=  75.0 known=8 disc=8/24 cells=154
+t= 28 E= 90.5-> 87.0 front     chain= food-9 rem=25.0 cval=   2.5 csteps=  3 left_mem=  75.0 known=8 disc=8/24 cells=154
+t= 29 E= 87.0-> 83.5 front     chain= food-9 rem=25.0 cval=   6.0 csteps=  3 left_mem=  75.0 known=8 disc=8/24 cells=162
+t= 30 E= 83.5-> 80.0 front     chain= food-9 rem=25.0 cval=   9.5 csteps=  3 left_mem= 100.0 known=9 disc=9/24 cells=171
+t= 45 E= 58.0-> 54.5 chain     chain=food-10 rem=25.0 cval=  35.0 csteps=  6 left_mem= 225.0 known=15 disc=15/24 cells=211
+t= 54 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 257.5 known=19 disc=19/24 cells=249
+t= 55 E= 98.5-> 97.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 257.5 known=19 disc=19/24 cells=249
+t= 56 E= 97.0-> 95.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 257.5 known=19 disc=19/24 cells=249
+t= 59 E= 98.0-> 96.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 250.0 known=19 disc=19/24 cells=252
+t= 60 E= 96.5-> 95.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 250.0 known=19 disc=19/24 cells=252
+t= 61 E= 95.0-> 93.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 250.0 known=19 disc=19/24 cells=252
+t= 62 E= 93.5-> 92.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 250.0 known=19 disc=19/24 cells=252
+t= 75 E= 77.0-> 73.5 chain     chain=food-11 rem=25.0 cval=  16.0 csteps=  3 left_mem= 250.0 known=20 disc=20/24 cells=293
+t= 77 E= 97.0-> 95.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 78 E= 95.5-> 94.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 79 E= 94.0-> 92.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 80 E= 92.5-> 91.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 81 E= 91.0-> 89.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 82 E= 89.5-> 88.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 83 E= 88.0-> 86.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 84 E= 86.5-> 85.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 85 E= 85.0-> 83.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 86 E= 83.5-> 82.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 87 E= 82.0-> 80.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 88 E= 80.5-> 79.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 89 E= 79.0-> 77.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 90 E= 77.5-> 74.0 chain     chain= food-5 rem=25.0 cval=  15.5 csteps= 10 left_mem= 225.0 known=20 disc=20/24 cells=293
+t= 99 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=100 E= 98.5-> 97.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=101 E= 97.0-> 95.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=102 E= 95.5-> 94.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=103 E= 94.0-> 92.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=104 E= 92.5-> 91.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=105 E= 91.0-> 89.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=106 E= 89.5-> 88.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=107 E= 88.0-> 86.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=108 E= 86.5-> 85.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 175.0 known=20 disc=20/24 cells=300
+t=113 E= 98.0-> 96.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=114 E= 96.5-> 95.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=115 E= 95.0-> 93.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=116 E= 93.5-> 92.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=117 E= 92.0-> 90.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=118 E= 90.5-> 89.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=119 E= 89.0-> 87.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=120 E= 87.5-> 86.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=121 E= 86.0-> 84.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=122 E= 84.5-> 83.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=123 E= 83.0-> 81.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 150.0 known=20 disc=20/24 cells=306
+t=130 E= 87.5-> 86.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 125.0 known=20 disc=20/24 cells=307
+t=131 E= 86.0-> 84.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 125.0 known=20 disc=20/24 cells=307
+t=132 E= 84.5-> 83.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 125.0 known=20 disc=20/24 cells=307
+t=133 E= 83.0-> 81.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 125.0 known=20 disc=20/24 cells=307
+t=134 E= 81.5-> 80.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 125.0 known=20 disc=20/24 cells=307
+t=135 E= 80.0-> 78.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 125.0 known=20 disc=20/24 cells=307
+t=145 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 101.0 known=21 disc=21/24 cells=326
+t=147 E= 98.0-> 96.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=148 E= 96.5-> 95.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=149 E= 95.0-> 93.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=150 E= 93.5-> 92.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=151 E= 92.0-> 90.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=152 E= 90.5-> 89.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=153 E= 89.0-> 87.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=154 E= 87.5-> 86.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=155 E= 86.0-> 84.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=156 E= 84.5-> 83.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=157 E= 83.0-> 81.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=21 disc=21/24 cells=326
+t=165 E= 84.0->100.0 forage    chain=food-12 rem= 7.5 cval=  12.5 csteps=  2 left_mem= 107.5 known=23 disc=23/24 cells=342
+t=166 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 107.5 known=23 disc=23/24 cells=342
+t=168 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 104.5 known=23 disc=23/24 cells=342
+t=170 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 101.5 known=23 disc=23/24 cells=342
+t=172 E= 98.5-> 97.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=23 disc=23/24 cells=342
+t=173 E= 97.0-> 95.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=23 disc=23/24 cells=342
+t=174 E= 95.5-> 94.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=23 disc=23/24 cells=342
+t=175 E= 94.0-> 92.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem= 100.0 known=23 disc=23/24 cells=342
+t=179 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  84.0 known=23 disc=23/24 cells=344
+t=180 E= 98.5->100.0 forage    chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  81.0 known=23 disc=23/24 cells=344
+t=181 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  81.0 known=23 disc=23/24 cells=344
+t=183 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  78.0 known=23 disc=23/24 cells=344
+t=185 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  75.0 known=23 disc=23/24 cells=344
+t=186 E= 98.5-> 97.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  75.0 known=23 disc=23/24 cells=344
+t=187 E= 97.0-> 95.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  75.0 known=23 disc=23/24 cells=344
+t=188 E= 95.5-> 94.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  75.0 known=23 disc=23/24 cells=344
+t=189 E= 94.0-> 92.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  75.0 known=23 disc=23/24 cells=344
+t=193 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  59.0 known=23 disc=23/24 cells=346
+t=195 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  56.0 known=23 disc=23/24 cells=346
+t=197 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  53.0 known=23 disc=23/24 cells=346
+t=199 E=100.0-> 98.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=200 E= 98.5-> 97.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=201 E= 97.0-> 95.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=202 E= 95.5-> 94.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=203 E= 94.0-> 92.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=204 E= 92.5-> 91.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=205 E= 91.0-> 89.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=206 E= 89.5-> 88.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=207 E= 88.0-> 86.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=208 E= 86.5-> 85.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=209 E= 85.0-> 83.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=210 E= 83.5-> 82.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=211 E= 82.0-> 80.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=212 E= 80.5-> 79.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=213 E= 79.0-> 77.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=214 E= 77.5-> 76.0 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=215 E= 76.0-> 74.5 rest_hold chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  50.0 known=23 disc=23/24 cells=346
+t=223 E= 77.0-> 75.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=224 E= 75.5-> 74.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=225 E= 74.0-> 72.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=226 E= 72.5-> 71.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=227 E= 71.0-> 69.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=228 E= 69.5-> 68.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=229 E= 68.0-> 66.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=230 E= 66.5-> 65.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=231 E= 65.0-> 63.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=232 E= 63.5-> 62.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=233 E= 62.0-> 60.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=234 E= 60.5-> 59.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=235 E= 59.0-> 57.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=236 E= 57.5-> 56.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=237 E= 56.0-> 54.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=238 E= 54.5-> 53.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=239 E= 53.0-> 51.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=240 E= 51.5-> 50.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=241 E= 50.0-> 48.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=242 E= 48.5-> 47.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=243 E= 47.0-> 45.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=244 E= 45.5-> 44.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=245 E= 44.0-> 42.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=246 E= 42.5-> 41.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=247 E= 41.0-> 39.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=248 E= 39.5-> 38.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=249 E= 38.0-> 36.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=250 E= 36.5-> 35.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=251 E= 35.0-> 33.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=252 E= 33.5-> 32.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=253 E= 32.0-> 30.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=254 E= 30.5-> 29.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=255 E= 29.0-> 27.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=256 E= 27.5-> 26.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=257 E= 26.0-> 24.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=258 E= 24.5-> 23.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=259 E= 23.0-> 21.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=260 E= 21.5-> 20.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=261 E= 20.0-> 18.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=262 E= 18.5-> 17.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=263 E= 17.0-> 15.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=264 E= 15.5-> 14.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=265 E= 14.0-> 12.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=266 E= 12.5-> 11.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=267 E= 11.0->  9.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=268 E=  9.5->  8.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=269 E=  8.0->  6.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=270 E=  6.5->  5.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=271 E=  5.0->  3.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=272 E=  3.5->  2.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=273 E=  2.0->  0.5 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+t=274 E=  0.5->  0.0 rest      chain=      - rem=-1.0 cval=   0.0 csteps=  0 left_mem=  25.0 known=23 disc=23/24 cells=351
+FINAL steps=274 alive=False gained_total=100.0 left_real=50.0

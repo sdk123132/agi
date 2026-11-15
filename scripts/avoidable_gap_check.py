@@ -50,6 +50,34 @@ def check_doc(path: str, valid_ids: set[str], keywords: dict | None = None) -> d
             "ids": ids, "violations": problems}
 
 
+def print_criterion_gate_xref() -> None:
+    """docs/1367: cross-reference ONLY -- never part of this checker's verdict.
+
+    The criterion gate (docs/1362/1363) judges formalised criterion schemas; this
+    checker judges the `gaps_considered:` line. Mixing them would silently shift the
+    historical violation count, so the gate is invoked read-only and its summary is
+    printed as an aside. Any failure here degrades to a notice and must NOT make this
+    checker fail.
+    """
+    import subprocess
+    script = os.path.join(ROOT, "scripts", "prereg_gate_sweep.py")
+    if not os.path.exists(script):
+        print("[xref] prereg criteria: unavailable (sweep script absent)")
+        return
+    try:
+        proc = subprocess.run([sys.executable, script, "--no-write"], cwd=ROOT,
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=300)
+        line = next((l for l in proc.stdout.splitlines()
+                     if l.startswith("prereg criteria:")), None)
+        print("[xref] " + (line or "unavailable (no summary)"))
+        note = next((l for l in proc.stdout.splitlines() if l.startswith("NOTE:")), None)
+        if note:
+            print("[xref] " + note)
+    except Exception as exc:
+        print(f"[xref] prereq criteria: unavailable ({type(exc).__name__})")
+
+
 def main() -> int:
     strict = "--strict" in sys.argv
     no_write = "--no-write" in sys.argv
@@ -82,6 +110,8 @@ def main() -> int:
     print("checked %d | violations %d | mode %s"
           % (len(rows), violations, out["mode"]))
     print("json", OUT if not no_write else "(not written, --no-write)")
+    # docs/1367: aside only; does not touch `violations` or the return value below.
+    print_criterion_gate_xref()
     return 1 if (strict and violations) else 0
 
 

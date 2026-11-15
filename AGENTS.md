@@ -1,7 +1,7 @@
 # AGENTS.md — 给下一个接手本仓库的 AI
 
 > 本文件是**入口导引**：读完后你应该知道去哪看活状态、哪些规则不能碰、怎么跑实验。
-> 最后更新：2026-11-11。改动仓库结构或纪律时同步更新本文件。
+> 最后更新：2026-11-12 夜（v0.15 采纳入硬规则 1；2026-11-13 凌晨 C2 审计后补记门禁台账差异）。改动仓库结构或纪律时同步更新本文件。
 
 ## 这个项目是什么
 
@@ -34,7 +34,7 @@
 
 ## 硬规则（违反即返工）
 
-1. **不静默改基线**。新机制一律做成默认关闭的 flag；默认分支必须逐条件复现上一版正式结果。当前正式基线：CuriosityAgent v0.11（`sweep_cutoff=0.95`），7×80 登记带总和 **3.013**（2026-11-11 复验逐位不变）。
+1. **不静默改基线**。新机制一律做成默认关闭的 flag；默认分支必须逐条件复现上一版正式结果。**主线推荐基线（stage13 hazard 装置）：R5c 六旗 = `HazardFlagAgent(p1_f1=True, p1_f2_snap=True, p1_f2_reject=True, v3_r3=True, v8_haz_snap=True, v3_r5=True, v3_r5_mode="rest", certify_constraint=True, cert_ttl=3)`（显式配置，scripts/hazard_flag_agent.py，六旗默认关）**（**2026-11-14 采纳 docs/1279/1280 A1_adoptable**——owner 本会话直接「确认放权」后，regs_Z 门精化为「≤R4x 混沌基线」（1257 D1 证据驱动：regs_Z 混沌固有非机制新通道，非 p-hacking）；两新带 2260100/2261100 重判 1253：净 −30/−24 alive 差 CI 排 0、Z 5→1/2、regs_z 1/1≤R4x 3/1、reg_rate 0.093/0.1375<R4x 0.1744/0.175；C0 三锚点逐位 PASS（v0.11=3.0125/v0.14=3.5625/v0.15=3.8500）+ 默认分支六旗全关 40 命逐位 ≡ v0.15。**装置限定**：R5c 是 stage13 hazard 装置（TTL=3 相位切换）推荐，**不替代 v0.16 K=3 的 p_body 注册带基线**（两装置不同，R5c 在 p_body 注册带效果未测）；R5c vs R4b 差 ≤2 死混沌量级不主张净轴优劣，成立的是 Z 降+回归率低于混沌+通道收窄；Z 增益重分类性质（脱 Z 仍死）。跨实现等价 docs/1247 A1 480 命 drift0；p_body 迁移 docs/1261 M1 净 −90 六带全负）。**p_body 注册带推荐基线：v0.16(K=3) = `CuriosityAgent(plan=True, marginal_pricing=True, frontier_pick="cells", harvest_first=True)` + `KBTriggerAgent(memory_reset_trigger="miss3w100|multi2", k_b=3)`（显式配置）**（**2026-11-14 采纳**——owner 本会话直接确认放权后，docs/1230 采纳预注册 + docs/1231 验证 A1_adoption_holds：C0 三锚点逐位 PASS（v0.14=3.5625/v0.15=3.8500/v0.11=3.0125）+ 默认分支 T 协议静态零火 ≡ v0.15 + pytest 全过。漂移收益三带确立 docs/1046 confirmed_three_bands 两族 D_trig CI 排 0 为正。**两限定**：①留一带脆弱（sparse_8 五带池去任一带 CI 跨 0，三带 D_trig 留一带全稳）②strong 禁外推（strong 留出削弱 +28.3pp 几乎全 short6，「验证来源无实质影响」仅 weak）。**采纳口径**：接受 T 静态不伤/S 相位边界有火（1223/1227）/扰动注册带略降 −0.0625（1212），漂移收益 > 代价。K=1 sparse_8 更强但 short6 薄列监测不采纳（1077）。捕获率 sparse_8 三带递减警示只记录待追查）。**上一代推荐基线：v0.15 = `CuriosityAgent(plan=True, marginal_pricing=True, frontier_pick="cells", harvest_first=True)`（显式配置），五独立带 3.8500/3.8625/3.9375/3.9792/3.9333，对 v0.14 五带差全正**（docs/1022/1023 adopted_v015_fifth_band；2026-11-14 正式追认 docs/1211/1212，D-2026-11-12-04 闭合）。**上上代推荐基线：v0.14 = `CuriosityAgent(plan=True, marginal_pricing=True, frontier_pick="cells")`（显式配置），7×80 登记带总和 3.5625**（docs/1009；独立带 +3100000 复现 +0.575）。**锚点默认基线：CuriosityAgent v0.11（`sweep_cutoff=0.95`，默认构造），带和 3.013**（2026-11-11 复验逐位不变；J0 锚点 docs/273 锁定，`curiosity_exploration.py` 默认值不得改动）。v0.14/v0.15 均不改默认值，故 v0.11 默认分支仍逐条件复现 3.013。**chain 过拟合修复推荐配置（Stage6 S 协议装置）：headroom_noseal = `ChainLearner(vocabulary=HEAD_VOCAB)` + `learner.chain = NoSealChain()`（显式配置，scripts/seal_repair_experiment.py NoSealChain＋scripts/headroom_bin_experiment.py HEAD_VOCAB=full∪油不低于/低于90/95/99；NoSealChain.seal 返回[]放弃 carve）**（**2026-11-15 采纳 docs/1332/1333 A1_adoptable**——放权 D-2026-11-14-01 自主采纳，硬规则 1 全套：C0 默认分支 headroom_seal 臂 forage_errors stage6 117/stage6b 74 逐位≡REF（默认 CausalChain 不伤）+ C1 契约 tests/test_noseal_chain_contract.py 4 测全过（seal[]/copy 保持 subclass/_copy_as 不丢 override/默认 CausalChain 不变）+ C2 两带证据齐备。证据链：1271/1274 headroom 真根因 errors 降 94% + 1278 coverage 洞真因 seal carve + 1282 可行修复 coverage 恢复 errors 低 92% + 1285/1315 四带独立复现 + 1293 rank K1 四带 noseal 优于 seal + 1309 新阈值 R1。**装置限定**：Stage6 S 协议 chain 过拟合修复，**不外推 p_body**（p_body 是主线另一装置）；**errors 略升换 coverage 恢复**（rank K1 净正但绝对 errors 代价须披露）；联合 fine+headroom 优势带依赖（1315 仅 Stage6 严格优，新带联合=headroom）⇒headroom_noseal 作基础修复，联合 fine 作可选增强；scripts 层推荐配置非 src 默认改动，src/ 信任根与默认 CausalChain 未动）。
 2. **预注册先于执行**。登记文档必须先落盘，再跑实验。**2026-11-11 起 ≥24h 冷却已废除**（owner 决定台账 D-2026-11-11-01），登记完即可执行，但可行性预检三件套（效应量与分辨率、地板效应、先验与真值距离）仍必附。
 3. **单种子带的优势不算结论**，必须换独立种子带复现。
 4. **撤回/更正不改原文**。撤回的 headline 保留原样，另写新文档记负结果与机制诊断。
@@ -55,10 +55,11 @@
 
 ## 已知未决问题（2026-11-12 夜间审计后更新；owner 未全部拍板）
 
-**门禁现状：8 项 5 绿 3 红**（2026-11-12 夜审计后），三红均为已诊断的记录性问题：
+**门禁现状：9 项 5 绿 4 红**（2026-11-13 凌晨 C2 审计实测 `run_all_gates.py --strict` 含 replay：tests、replay 400/400、doc numbers、block vectors、symbols 绿；红见下），其中三红均为已诊断的记录性问题，**第四红为 C2 审计新记账（非今晚造成）**：
 - `perturbations.py` 冻结条目红 = **CRLF 行尾**（docs/859 已诊断：内容与 HEAD 逐字节相同，A「重新冻结」/B「查来源」两选项都错位）。859 §6 的两条修法（`.gitattributes` 行尾归一化 / digest 语义归一化）涉及信任根，**等 owner 拍板**；在此之前「不拿它当停止实验的理由」。
 - axisA identity 红 = anchor=50 不在词表（docs/861 记录的「词表缺口」）：death_race/search_arm 系产物的 comparison.anchor 是切点 50，而词表只收快照步 5/10/20，共 24 处 bad_value。修法需要区分 anchor 与 cutoff 两个语义，等 owner。
 - strict digest 红 = 上一条的级联（读不到 digest 计数）。
+- **avoidable-gaps 红（2026-11-13 凌晨 C2 审计新记账）= `scripts/avoidable_gap_check.py --strict` 39 violations（checked 84）**：31 项在今晚窗口前已存在（docs/900–969 共 18 份 + 1007–1021 共 13 份缺 `gaps_considered:` 行，docs/808/812 的硬性要求），今晚 8 份新预注册延续同一模式再加 8 项。**说明此前「8 项 5 绿 3 红」台账与本门实际输出不符**（或当时未跑/未计入）。处置三选项（补历史行 / 降级 warn 记账 / 确认笔误补红）**等 owner 拍板**；下一班起新预注册应自觉带 `gaps_considered:` 行。审计细节：`inbox/night_20261112/night_audit_report.md` §4.2。
 
 **内容性未决（夜间审计新增/延续）**：
 - docs/608 引用的「owner 2026-11-17 指示」授权无法核实（日期不可能）。

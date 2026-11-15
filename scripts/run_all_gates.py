@@ -83,6 +83,13 @@ def main() -> int:
                              "--no-write"]),
         # docs/846: the symbol scan stops warning and starts failing from document 846 on.
         ("symbols", [PYTHON, "scripts/symbol_scan.py", "--strict", "--no-write"]),
+        # docs/1362: owner authorised making the H8 criterion detector a BLOCKING gate.
+        # Progressive enforcement: a pre-registration that ships a schema must be clean
+        # (RED/AMBER block); one without a schema is `not_formalized` and does NOT block,
+        # because natural-language criteria cannot be formalised. Cutoff 1362, no
+        # retroactive penalty. A standing regression self-test keeps the three historical
+        # pathological criteria RED every run so the gate is never a silent no-op.
+        ("prereg criteria", [PYTHON, "scripts/prereg_gate_sweep.py", "--strict", "--no-write"]),
     ]
     if not args.skip_replay:
         checks.insert(1, ("replay", [PYTHON, "scripts/replay_event_log.py"]))
