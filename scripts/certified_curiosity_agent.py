@@ -46,6 +46,20 @@ class CertifiedCuriosityAgent(CuriosityAgent):
         #     reach it") carries no spatial information and is downgraded to amb.
         self.cert_in_margin = bool(cert_in_margin)
         self.cert_in_w6 = bool(cert_in_w6)
+        # docs/1415/1416 REGRESSION FIX: these six lines belong to __init__.
+        # Commit 75eba68 (docs/1369/1370) inserted the cert_delta property in
+        # the middle of __init__, swallowing them into the property body AFTER
+        # its return -- dead code that never ran. Consequence: _cert_reset()
+        # never executed, so every certify_constraint=True agent (including the
+        # R5c six-flag baseline) raised AttributeError on the first act().
+        # Restored verbatim; cert_delta stays a lazy property (the real fix from
+        # that round is preserved). No new mechanism, no default-value change.
+        self.r = float(config.interaction_radius)
+        self.R = float(config.sensor_radius)
+        self._cert_reset()
+        self._trig_events = []
+        self._trig_contra = []
+        self._trig_ledger = []
 
     @property
     def cert_delta(self):
@@ -56,12 +70,6 @@ class CertifiedCuriosityAgent(CuriosityAgent):
         read raised AttributeError and broke the six-flag contract tests.
         """
         return self.r * (1.0 - math.cos(math.pi / self.n_poly))
-        self.r = float(config.interaction_radius)
-        self.R = float(config.sensor_radius)
-        self._cert_reset()
-        self._trig_events = []
-        self._trig_contra = []
-        self._trig_ledger = []
 
     def _cert_reset(self):
         self.c_obs = {}
