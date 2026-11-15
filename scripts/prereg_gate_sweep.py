@@ -141,8 +141,17 @@ def judge_schema(schema_rel: str, tmp_dir: Path, idx: int) -> dict:
     return res
 
 
-def sweep(tmp_dir: Path) -> dict:
-    rows = discover()
+def sweep(tmp_dir: Path, snapshot: list | None = None) -> dict:
+    """Judge every pre-registration.
+
+    docs/1397: `snapshot` pins the document set for the whole run. Without it,
+    each call re-scans docs/, so writing a new pre-registration WHILE the gate
+    runs makes the two drift-check passes see different document sets and
+    reports a false drift. Zero-drift is meant to test "same input, same
+    computation", not "did the world change between two scans".
+    """
+    import copy
+    rows = copy.deepcopy(snapshot) if snapshot is not None else discover()
     counts = {"formalized": 0, "not_formalized": 0, "red": 0, "amber": 0, "green": 0,
               "schema_missing": 0, "errors": 0}
     for i, r in enumerate(rows):
@@ -201,6 +210,9 @@ def main() -> int:
     ap.add_argument("--no-cache", action="store_true",
                     help="docs/1373: disable the content-hash cache and run both "
                          "sweeps as independent executions (the original semantics)")
+    ap.add_argument("--rescan", action="store_true",
+                    help="docs/1397: re-discover documents on each pass (the original "
+                         "behaviour). Reports drift if docs/ changes mid-run.")
     args = ap.parse_args()
 
     global USE_CACHE
@@ -215,8 +227,9 @@ def main() -> int:
 
     import tempfile
     tmp = Path(tempfile.mkdtemp(prefix="prereg_sweep_"))
-    a = sweep(tmp)
-    b = sweep(tmp)
+    snap = None if args.rescan else discover()
+    a = sweep(tmp, snapshot=snap)
+    b = sweep(tmp, snapshot=snap)
     deterministic = a["counts"] == b["counts"] and a["blocking_docs"] == b["blocking_docs"]
     selftest = regression_selftest(tmp)
 
