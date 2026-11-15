@@ -50,7 +50,9 @@
    "precondition_provenance": ["ap must equal r*cos(pi/32): written as two affine inequalities because the detector class is affine and has no equality primitive", "same equality, other direction", "delta must equal r*m, upper side", "delta must equal r*m, lower side", "the shrunk apothem must stay positive or the inscribed polygon degenerates and the region becomes empty, which would be A2_over_shrink rather than a valid shrink"],
    "confirm_branch": "1.0048385723763114 * ap - 1.0048385723763114 * delta - r < 0",
    "branch_provenance": "docs/1369 §1: without the shrink the vertex radius equals r exactly, so max_dist(p) <= r sits on the float boundary and a 1-ULP rounding can flip it. (ap-delta)/cos(pi/32) is the shrunk vertex radius. HONEST LABEL: once the preconditions tie ap and delta to r, this inequality is an ARITHMETIC IDENTITY that holds for every r in the envelope -- that is the intended safety property of the shrink, not an empirical claim about the world. Two earlier drafts wrongly demanded healthy_reachable and the gate correctly returned tautology_always_true both times; the defect was the expectation label, not the criterion. Declaring the tautology keeps the assertion machine-checked (a future change that breaks the identity would flip the verdict) instead of pretending it is a contingent branch.",
-   "expected": "tautology_always_true"
+   "expected": "tautology_always_true",
+   "identity_by_design": true,
+   "identity_rationale": "docs/1373: the shrunk apothem keeps the polygon vertex strictly inside r for EVERY radius in the envelope. This is an arithmetic safety property of the construction, not a contingent claim about the world. It is deliberately tautological and must stay so; a future edit that makes it contingent would break the safety property and flip this verdict. Distinct from docs/994 D5v2, which was MEANT to be contingent and was tautological by defect."
   }
  ]
 }

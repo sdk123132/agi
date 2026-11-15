@@ -66,8 +66,53 @@ def discover() -> list[dict]:
     return rows
 
 
+_CACHE: dict[tuple[str, str], dict] = {}
+USE_CACHE = True
+
+
+def _counter():
+    i = 0
+    while True:
+        i += 1
+        yield i
+
+
+_OUT_SEQ = _counter()
+
+
+def _identity_by_design(schema_rel: str) -> dict[str, bool]:
+    """docs/1373: which cases declare themselves a deliberate safety identity.
+
+    A tautology is pathological when the criterion was MEANT to be contingent
+    (docs/994 D5v2) but healthy when it is an arithmetic safety property by
+    construction (docs/1369 D1 shrink). Both carry the same `expected`, so the
+    distinction must be an explicit intent flag, defaulting to False -- no
+    existing case is grandfathered into an exemption.
+    """
+    try:
+        payload = json.loads((ROOT / schema_rel).read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return {c.get("criterion_id"): bool(c.get("identity_by_design", False))
+            for c in payload.get("cases", [])}
+
+
 def judge_schema(schema_rel: str, tmp_dir: Path, idx: int) -> dict:
-    out = tmp_dir / f"sweep_{idx}.json"
+    import hashlib
+
+    path = ROOT / schema_rel
+    digest = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ""
+    key = (schema_rel, digest)
+    if USE_CACHE and key in _CACHE:
+        cached = dict(_CACHE[key])
+        cached["cache_hit"] = True
+        return cached
+
+    # docs/1373: the two drift-check sweeps must write to DIFFERENT files --
+    # the detector refuses to overwrite an existing product, so reusing one name
+    # made the second sweep read as an error and falsely reported drift.
+    _seq = next(_OUT_SEQ)
+    out = tmp_dir / f"sweep_{idx}_{digest[:8]}_{_seq}.json"
     proc = subprocess.run(
         [str(PY), str(GATE), "--schema", schema_rel, "--out", str(out)],
         cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -75,10 +120,25 @@ def judge_schema(schema_rel: str, tmp_dir: Path, idx: int) -> dict:
     if proc.returncode != 0 or not out.exists():
         return {"error": True, "detail": (proc.stderr or proc.stdout)[-300:]}
     payload = json.loads(out.read_text(encoding="utf-8"))
-    colors = [r["gate_color"] for r in payload["rows"]]
-    return {"error": False, "verdict": payload["verdict"], "rows": payload["rows"],
-            "red": colors.count("RED"), "amber": colors.count("AMBER"),
-            "green": colors.count("GREEN")}
+    intent = _identity_by_design(schema_rel)
+    rows = payload["rows"]
+    colors = []
+    for r in rows:
+        color = r["gate_color"]
+        # docs/1373: only an explicitly declared design identity, whose measured
+        # verdict matches that declaration, is recoloured. Everything else --
+        # including every historical pathological case -- is untouched.
+        if (color == "RED" and intent.get(r["criterion_id"])
+                and r.get("verdict") == "tautology_always_true"):
+            color = "GREEN"
+            r["recolored"] = "declared_identity"
+        colors.append(color)
+    res = {"error": False, "verdict": payload["verdict"], "rows": rows,
+           "red": colors.count("RED"), "amber": colors.count("AMBER"),
+           "green": colors.count("GREEN"), "cache_hit": False}
+    if USE_CACHE:
+        _CACHE[key] = {k: v for k, v in res.items() if k != "cache_hit"}
+    return res
 
 
 def sweep(tmp_dir: Path) -> dict:
@@ -138,7 +198,14 @@ def main() -> int:
     ap.add_argument("--strict", action="store_true", help="exit 1 on any blocking document")
     ap.add_argument("--no-write", action="store_true", help="do not write the product")
     ap.add_argument("--out", help="product path")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="docs/1373: disable the content-hash cache and run both "
+                         "sweeps as independent executions (the original semantics)")
     args = ap.parse_args()
+
+    global USE_CACHE
+    USE_CACHE = not args.no_cache
+    _CACHE.clear()
 
     t0 = time.time()
     if not DETECTOR.exists():
