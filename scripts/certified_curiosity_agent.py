@@ -30,11 +30,32 @@ CONTRA_CLIP = D.CONTRA_CLIP
 
 class CertifiedCuriosityAgent(CuriosityAgent):
     def __init__(self, config, certify_constraint: bool = False,
-                 drift_invalidate: bool = True, n_poly: int = 32, **kw):
+                 drift_invalidate: bool = True, n_poly: int = 32,
+                 cert_in_margin: bool = False, cert_in_w6: bool = False, **kw):
         super().__init__(config, **kw)
         self.certify_constraint = bool(certify_constraint)
         self.drift_invalidate = bool(drift_invalidate)
         self.n_poly = n_poly
+        # docs/1369 D1+W6, BOTH DEFAULT OFF (bit-identical to the previous version).
+        # D1: shrink the inscribed-gon apothem by delta = r*(1-cos(pi/n)) so the
+        #     polygon vertex lands strictly inside r and max_dist(p) <= r no longer
+        #     sits on the floating-point boundary (a 1-ULP rounding could flip it).
+        # W6: an IN claim must carry real margin separation -- some contributing
+        #     centre must be farther than delta from the query point. Co-located
+        #     self-certification ("I am standing where I just bit, therefore I can
+        #     reach it") carries no spatial information and is downgraded to amb.
+        self.cert_in_margin = bool(cert_in_margin)
+        self.cert_in_w6 = bool(cert_in_w6)
+
+    @property
+    def cert_delta(self):
+        """docs/1369 shrink margin, computed lazily.
+
+        Must NOT be eagerly evaluated in __init__: subclasses (CertTTLAgent ->
+        HazardFlagAgent) set self.r AFTER calling super().__init__, so an eager
+        read raised AttributeError and broke the six-flag contract tests.
+        """
+        return self.r * (1.0 - math.cos(math.pi / self.n_poly))
         self.r = float(config.interaction_radius)
         self.R = float(config.sensor_radius)
         self._cert_reset()
@@ -47,6 +68,7 @@ class CertifiedCuriosityAgent(CuriosityAgent):
         self.c_remaining = {}
         self.c_regions = {}
         self.c_regions_in = {}
+        self.c_in_centres = {}   # docs/1369 W6: contributing IN centres per eid
         self.c_consumed = set()
         self.c_miss = []
         self.c_last_vis = {}
@@ -83,6 +105,13 @@ class CertifiedCuriosityAgent(CuriosityAgent):
         reg = self._reg_in(eid)
         n = self.n_poly
         ap = r * math.cos(math.pi / n)
+        if self.cert_in_margin:
+            # docs/1369 D1: strict shrink, off the float boundary.
+            ap = ap - self.cert_delta
+        if self.cert_in_w6:
+            # docs/1369 W6: remember which centres contributed to this IN region,
+            # so _claim can demand real separation instead of self-certification.
+            self.c_in_centres.setdefault(eid, []).append((p[0], p[1]))
         for k in range(n):
             ang = 2.0 * math.pi * (k + 0.5) / n
             ax, ay = math.cos(ang), math.sin(ang)
@@ -138,6 +167,14 @@ class CertifiedCuriosityAgent(CuriosityAgent):
             return "out"
         ri = self.c_regions_in.get(eid)
         if ri is not None and not ri.empty and ri.max_dist(p) <= self.r:
+            if self.cert_in_w6:
+                # docs/1369 W6: demand real margin separation. If every centre
+                # that contributed to this IN region is co-located with p, the
+                # claim is trivially self-certifying and carries no information.
+                centres = self.c_in_centres.get(eid) or []
+                if not any(math.hypot(c[0] - p[0], c[1] - p[1]) > self.cert_delta
+                           for c in centres):
+                    return "amb"
             return "in"
         ro = self.c_regions.get(eid)
         if ro is not None and not ro.empty and ro.min_dist(p) > self.r:

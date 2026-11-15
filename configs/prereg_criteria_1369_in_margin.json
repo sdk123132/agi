@@ -1,0 +1,56 @@
+{
+ "probe": "prereg_criteria_1369_in_margin_w6",
+ "docs": "1369",
+ "date": "2026-11-15",
+ "source_prereg": "docs/1369 (D1 apothem shrink + W6 same-place exclusion for the certification IN claim)",
+ "translation_note": "Only the affine/interval-satisfiability part of each criterion is formalised: (a) the W6 separation branch and its complement must BOTH be reachable, so neither branch is dead code; (b) the D1 shrink must move the polygon vertex strictly inside the interaction radius. Bit-for-bit default-branch reproduction, zero-drift, pytest exit code and the per-stream integer counts (486 same-place / 126 multi-place) are NOT formalised here and remain manual/product checks per docs/1283.",
+ "cases": [
+  {
+   "criterion_id": "w6_separation_branch_reachable",
+   "instance": "docs/1369 §2 W6: an IN claim requires some contributing observation centre farther than delta from the query point; this branch must be reachable or the fix would kill every IN claim (A2_over_shrink)",
+   "variables": [
+    {"name": "sep", "domain": {"kind": "interval", "lo": 0.0, "hi": 2.0},
+     "provenance": "max distance from the query point to a contributing IN-region centre. Measured max_pair_sep over the 126 multi-place streams of inbox/glm_v15_eh71_streams_20261115.json ranges 0.2503..1.1167; envelope 0..2 covers it with margin. Free variable because the query point varies per stream."},
+    {"name": "delta", "domain": {"kind": "interval", "lo": 0.004838572376311356, "hi": 0.004838572376311356},
+     "provenance": "delta = r*m with r=1.0 (meta.r_nu) and m = 1-cos(pi/32) = 0.004838572376311356, matching meta.margins.m32 bit for bit. Pinned: it is a fixed design constant in this round, not scanned."}
+   ],
+   "preconditions": [],
+   "precondition_provenance": [],
+   "confirm_branch": "sep > delta",
+   "branch_provenance": "docs/1369 §5 A1: multi-place streams (min measured separation 0.2503, i.e. 51.7x delta) must still certify IN. This branch asks whether any separation can exceed delta at all.",
+   "expected": "healthy_reachable"
+  },
+  {
+   "criterion_id": "w6_same_place_exclusion_reachable",
+   "instance": "docs/1369 §2 W6: when every contributing centre is co-located with the query point the claim must degrade to amb, not in; this complementary branch must also be reachable or W6 would be dead code (A3_w6_ineffective)",
+   "variables": [
+    {"name": "sep", "domain": {"kind": "interval", "lo": 0.0, "hi": 2.0},
+     "provenance": "same quantity and envelope as above; the 486 same-place streams have all hit positions identical, giving separation exactly 0."},
+    {"name": "delta", "domain": {"kind": "interval", "lo": 0.004838572376311356, "hi": 0.004838572376311356},
+     "provenance": "same pinned design constant as above."}
+   ],
+   "preconditions": [],
+   "precondition_provenance": [],
+   "confirm_branch": "sep <= delta",
+   "branch_provenance": "docs/1369 §1: a same-place stream yields max_dist(p) nominally equal to r with zero spatial separation. This branch asks whether the co-located case is reachable, which is the whole point of W6.",
+   "expected": "healthy_reachable"
+  },
+  {
+   "criterion_id": "d1_shrink_strictly_inside_radius",
+   "instance": "docs/1369 §2 D1: ap' = ap - delta must put the polygon vertex strictly inside the interaction radius, moving the <= comparison off the floating-point boundary. Formulated over a FREE radius so this is a satisfiability question rather than a constant arithmetic identity (the first draft pinned all three variables and the gate correctly flagged it tautology_always_true).",
+   "variables": [
+    {"name": "r", "domain": {"kind": "interval", "lo": 0.1, "hi": 2.0},
+     "provenance": "interaction radius. The measured device uses r_nu = 1.0 (meta.r_nu), but r is a world/config parameter, so it is treated as free over 0.1..2.0 to test that the shrink keeps the vertex inside for any radius in that envelope, not just at the pinned value."},
+    {"name": "ap", "domain": {"kind": "interval", "lo": 0.09951847266721969, "hi": 1.9903694533443938},
+     "provenance": "apothem of the inscribed 32-gon, ap = r*cos(pi/32); the envelope is the r envelope scaled by cos(pi/32) = 0.9951847266721969. Free because it follows r; the precondition below ties it to r."},
+    {"name": "delta", "domain": {"kind": "interval", "lo": 0.0004838572376311356, "hi": 0.009677144752622712},
+     "provenance": "delta = r*m with m = 1-cos(pi/32) = 0.004838572376311356 (matches meta.margins.m32 bit for bit at r=1). Envelope is the r envelope scaled by m; tied to r by the precondition."}
+   ],
+   "preconditions": ["ap - 0.9951847266721969 * r <= 0", "ap - 0.9951847266721969 * r >= 0", "delta - 0.004838572376311356 * r <= 0", "delta - 0.004838572376311356 * r >= 0", "ap - delta > 0"],
+   "precondition_provenance": ["ap must equal r*cos(pi/32): written as two affine inequalities because the detector class is affine and has no equality primitive", "same equality, other direction", "delta must equal r*m, upper side", "delta must equal r*m, lower side", "the shrunk apothem must stay positive or the inscribed polygon degenerates and the region becomes empty, which would be A2_over_shrink rather than a valid shrink"],
+   "confirm_branch": "1.0048385723763114 * ap - 1.0048385723763114 * delta - r < 0",
+   "branch_provenance": "docs/1369 §1: without the shrink the vertex radius equals r exactly, so max_dist(p) <= r sits on the float boundary and a 1-ULP rounding can flip it. (ap-delta)/cos(pi/32) is the shrunk vertex radius. HONEST LABEL: once the preconditions tie ap and delta to r, this inequality is an ARITHMETIC IDENTITY that holds for every r in the envelope -- that is the intended safety property of the shrink, not an empirical claim about the world. Two earlier drafts wrongly demanded healthy_reachable and the gate correctly returned tautology_always_true both times; the defect was the expectation label, not the criterion. Declaring the tautology keeps the assertion machine-checked (a future change that breaks the identity would flip the verdict) instead of pretending it is a contingent branch.",
+   "expected": "tautology_always_true"
+  }
+ ]
+}
