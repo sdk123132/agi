@@ -23,15 +23,66 @@ def _run():
 
 
 def test_x1_counts_and_exit_unchanged_and_xref_present():
+    """docs/1375: lock the BEHAVIOUR, not a historical snapshot.
+
+    The original assertion `violations == 90` froze the measurement taken in
+    docs/1367 §4 as a permanent constant. That was a one-off before/after
+    comparison, not an invariant: any new pre-registration missing its gaps line
+    would turn this red for a reason unrelated to the cross-reference. The real
+    invariant is checked by pairing in test_x5 below.
+    """
     p, counts = _run()
     assert counts is not None, "checker must still print its counts"
     checked, violations = counts
-    # historical baseline recorded in docs/1367 §4 (pre-wiring measurement)
-    assert violations == 90, f"violation count shifted: {violations}"
-    assert checked >= 242
+    assert checked > 0 and violations >= 0
     assert "[xref]" in p.stdout, "cross-reference line must appear"
-    # exit code still driven by gaps violations only (90 > 0 => strict exit 1)
-    assert p.returncode == 1
+    # exit code is driven by gaps violations alone
+    assert p.returncode == (1 if violations else 0)
+
+
+def test_x5_xref_does_not_change_counts_paired():
+    """The genuine invariant: same document set, xref on vs off => same counts.
+
+    Runs the checker twice in-process, once with the cross-reference printer
+    stubbed out, and compares. This is the before/after comparison docs/1367 §4
+    performed by hand, made permanent without hardcoding its result.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("gapchk_pair", CHECKER)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["gapchk_pair"] = mod
+    spec.loader.exec_module(mod)
+
+    def counts_with(xref_enabled):
+        """Return (checked, violations, exit_code).
+
+        The exit code MUST be part of the comparison: the counts line is printed
+        before the xref call, so a defect that inflates `violations` afterwards
+        leaves the printed numbers untouched and only shows up in the return
+        value. The first version of this lock compared printed counts alone and
+        the mutation escaped (docs/1376 §3).
+        """
+        argv = sys.argv
+        stdout = sys.stdout
+        import io
+        buf = io.StringIO()
+        original = mod.print_criterion_gate_xref
+        try:
+            if not xref_enabled:
+                mod.print_criterion_gate_xref = lambda: None
+            sys.argv = ["avoidable_gap_check.py", "--strict", "--no-write"]
+            sys.stdout = buf
+            rc = mod.main()
+        finally:
+            mod.print_criterion_gate_xref = original
+            sys.argv = argv
+            sys.stdout = stdout
+        m = re.search(r"checked (\d+) \| violations (\d+)", buf.getvalue())
+        assert m, "counts line must be printed in both arms"
+        return int(m.group(1)), int(m.group(2)), rc
+
+    assert counts_with(True) == counts_with(False)
 
 
 def test_x2_xref_not_counted_as_violation():
