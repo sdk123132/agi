@@ -212,3 +212,130 @@ class RSILoopV2Agent(MechAgent):
         else:
             self._static_streak = 0
         self._last_e = obs.energy
+
+class RSILoopV3Agent(MechAgent):
+    """docs/1656 -- RSI v3: cross-world generalisation via TWO new detectors.
+
+    docs/1656 smoke (disclosed) found the transfer gap: on p_resource_layout
+    the v1 static detector NEVER fires and the agent dies in place, zero
+    meals -- while oracle coverage survives. The closure failed at the
+    TRIGGER, not the fix. Two defect signatures are missing from v1:
+
+      D3 (wandering-without-gain): K=5 consecutive MOVE decisions with no
+      meal and net-falling energy since the streak began => "I am walking,
+      eating nothing, and net-burning".
+      D4 (visible-but-unreachable bite spam): K=3 consecutive FORAGE
+      decisions with a visible usable resource, no meal, and net-falling
+      energy => "I can see food, I keep biting, nothing happens".  The
+      certified fix's approach branch (docs/1636) is exactly the repair.
+
+    D2 (static fixed point, K=1) is kept.  Whichever fires first adopts the
+    same certified fix (library unchanged: {coverage_explore}).  Meal signal
+    is purely proprioceptive: energy RISE between consecutive observations
+    (only eating raises energy in this device); MechAgent has no learn_step.
+
+    DEFAULT OFF: rsi_v3_enabled=False reproduces MechAgent bit-for-bit.
+    """
+    version = "rsi-loop-0.3"
+    name = "rsi_loop_v3"
+
+    WANDER_K = 5  # pre-declared design constant (docs/1656 s2 rev 1)
+    FORAGE_K = 3  # pre-declared design constant (docs/1656 s2 rev 1)
+
+    def __init__(self, *args, rsi_v3_enabled: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.rsi_v3_enabled = bool(rsi_v3_enabled)
+        self._static_streak = 0
+        self._last_e = None
+        self._adopted: set[str] = set()
+        self.rsi_journal: list[dict[str, Any]] = []
+        # D3 / D4 state
+        self._wander_streak = 0
+        self._wander_start_e = None
+        self._forage_streak = 0
+        self._forage_start_e = None
+
+    def reset(self) -> None:
+        super().reset()
+        self._static_streak = 0
+        self._last_e = None
+        self._adopted = set()
+        self.rsi_journal = []
+        self._wander_streak = 0
+        self._wander_start_e = None
+        self._forage_streak = 0
+        self._forage_start_e = None
+
+    def act(self, observation) -> Any:
+        if self.rsi_v3_enabled:
+            self._self_diagnose(observation)
+        action = super().act(observation)
+        if self.rsi_v3_enabled:
+            self._update_detectors(observation, action)
+        return action
+
+    def _self_diagnose(self, obs) -> None:
+        if ("coverage_explore" in CERTIFIED_FIXES
+                and "coverage_explore" not in self._adopted):
+            detector = None
+            if self._static_streak >= STATIC_K:
+                detector = "D2_static"
+            elif (self._wander_streak >= self.WANDER_K
+                  and self._wander_start_e is not None
+                  and obs.energy < self._wander_start_e):
+                detector = "D3_wandering"
+            elif (self._forage_streak >= self.FORAGE_K
+                  and self._forage_start_e is not None
+                  and obs.energy < self._forage_start_e):
+                detector = "D4_visible_unreachable"
+            if detector is not None:
+                self.coverage_explore = True
+                self._adopted.add("coverage_explore")
+                self.rsi_journal.append({
+                    "step": obs.step, "event": "self_adopt",
+                    "fix": "coverage_explore", "detector": detector,
+                    "reason": f"{detector} signature; certified candidate; "
+                              "causal gate passed",
+                })
+
+    def _update_detectors(self, obs, action) -> None:
+        from ..environment import ActionType
+        moved = action.kind is ActionType.MOVE
+        usable = any((getattr(r, "remaining_energy", 0.0) or 0.0) > 0.0
+                     for r in obs.visible_resources)
+        falling = self._last_e is not None and obs.energy < self._last_e
+        if not moved and not usable and falling:
+            self._static_streak += 1
+        else:
+            self._static_streak = 0
+        # Meal signal, purely proprioceptive: energy ROSE since the previous
+        # step (only eating raises energy in this device).
+        gained = self._last_e is not None and obs.energy > self._last_e
+        self._last_e = obs.energy
+        if gained:
+            self._wander_streak = 0
+            self._wander_start_e = None
+            self._forage_streak = 0
+            self._forage_start_e = None
+            return
+        if moved:
+            # D3: consecutive MOVE decisions without a meal
+            self._forage_streak = 0
+            self._forage_start_e = None
+            if "coverage_explore" not in self._adopted:
+                if self._wander_streak == 0:
+                    self._wander_start_e = obs.energy
+                self._wander_streak += 1
+        else:
+            # D3 breaks when the agent stops walking
+            self._wander_streak = 0
+            self._wander_start_e = None
+            # D4: consecutive FORAGE decisions at VISIBLE usable food
+            if (action.kind is ActionType.FORAGE and usable
+                    and "coverage_explore" not in self._adopted):
+                if self._forage_streak == 0:
+                    self._forage_start_e = obs.energy
+                self._forage_streak += 1
+            else:
+                self._forage_streak = 0
+                self._forage_start_e = None
