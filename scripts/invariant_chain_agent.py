@@ -126,12 +126,27 @@ class InvariantChainAgent:
     name = "invariant_chain"
 
     def __init__(self, config, precision="mean", certify=True, n_poly=32,
-                 hazard_margin=0.5):
+                 hazard_margin=0.5, out_energy_guard=False,
+                 out_bite_target=False, out_fallback_est=False,
+                 out_guard_margin=10.0):
         self.cfg = config
         self.precision = precision          # "mean" | "last"
         self.certify = bool(certify)
         self.n_poly = n_poly
         self.hazard_margin = hazard_margin
+        # docs/1622 D1 REPLACEMENT (OUT side), ALL DEFAULT OFF.
+        # docs/1423 judged OUT green ON THIS FAMILY (its load_units reads
+        # d1_exit_family_probe_1419.json), but warned GREEN != beneficial.
+        # The OUT reaction here is _nav_out's ordering face (-clearance, dist).
+        #   V-A out_energy_guard : skip an OUT target whose walk would starve us
+        #   V-B out_bite_target  : prefer a point we can actually bite from
+        #                          (uses OWN observation ledger, never world truth)
+        #   V-C out_fallback_est : when no sound candidate exists, fall back to
+        #                          the precision estimate instead of skipping
+        self.out_energy_guard = bool(out_energy_guard)
+        self.out_bite_target = bool(out_bite_target)
+        self.out_fallback_est = bool(out_fallback_est)
+        self.out_guard_margin = float(out_guard_margin)
         self.r = float(config.interaction_radius)      # proprioception
         self.R = float(config.sensor_radius)           # proprioception
         self.reset()
@@ -154,6 +169,7 @@ class InvariantChainAgent:
         self.n_cert_forage = 0
         self.n_precision_forage = 0
         self.n_contradiction = 0
+        self.n_out_guard_block = 0
         self._sweep = None
         self._si = 0
 
@@ -296,7 +312,21 @@ class InvariantChainAgent:
                 cands.append(c)
         cands = [q for q in cands if self._clearance(q) > 1e-9]
         if not cands:
+            # docs/1622 V-C: give the target a chance via the precision estimate
+            # instead of dropping it entirely.
+            if self.out_fallback_est:
+                return est
             return None
+        # docs/1622 V-B: prefer a point we could actually BITE from, i.e. within r
+        # of one of our OWN recorded sightings of this resource. Never reads the
+        # world's true resource coordinates (contract lock K2).
+        if self.out_bite_target:
+            centres = [(o[0], o[1]) for o in self.obs.get(eid, [])]
+            biteable = [q for q in cands
+                        if any(math.hypot(q[0] - cx, q[1] - cy) <= self.r
+                               for cx, cy in centres)]
+            if biteable:
+                cands = biteable
         return min(cands, key=lambda q: (-self._clearance(q),
                                          math.hypot(q[0] - p[0], q[1] - p[1])))
 
@@ -394,6 +424,17 @@ class InvariantChainAgent:
                 nav = self._nav_out(eid, est, p)
                 if nav is None:
                     continue        # no sound direction: fall through to sweep
+                # docs/1622 V-A: refuse an OUT navigation that would starve us.
+                # Uses only proprioception (energy, costs) and the nav distance.
+                if self.out_energy_guard:
+                    dd = math.hypot(nav[0] - p[0], nav[1] - p[1])
+                    kk = math.ceil(dd / max(self.cfg.max_move_distance, 1e-9))
+                    proj = float(obs.energy) - kk * (
+                        float(self.cfg.passive_energy_cost)
+                        + float(self.cfg.move_energy_cost))
+                    if proj <= self.out_guard_margin:
+                        self.n_out_guard_block += 1
+                        continue
                 may_forage = False
                 n_override += 1
             else:

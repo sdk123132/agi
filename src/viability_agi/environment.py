@@ -15,6 +15,11 @@ class Resource:
     x: float
     y: float
     energy: float
+    # docs/1451 W1 (D7): per-resource interaction radius.  DEFAULT None means
+    # "use the global config.interaction_radius", so every existing constructor
+    # and every existing world keeps its exact previous behaviour.  The field is
+    # only consulted when EnvironmentConfig.per_resource_radius is True.
+    interaction_radius: float | None = None
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,23 @@ class EnvironmentConfig:
     resources: tuple[Resource, ...]
     hazards: tuple[Hazard, ...]
     seed: int
+    # docs/1451 W1 (D7): DEFAULT OFF.  When False, _forage uses the global
+    # interaction_radius exactly as before (bit-identical).  When True, each
+    # resource's own interaction_radius is used, falling back to the global one
+    # if that resource's field is None.  Hazard ranging is deliberately NOT
+    # changed by this flag (docs/1451 s2: avoid a second confound).
+    per_resource_radius: bool = False
+    # docs/1539 W2 (D7): time-varying per-resource radius.  DEFAULT OFF.
+    # When True (per_resource_radius must also be True), every regime
+    # boundary (each radius_regime_steps steps) redraws EVERY resource's
+    # radius uniformly from radius_regime_domain using the arithmetic stream
+    # random.Random(radius_regime_seed * 1000003 + regime).  No other
+    # randomness stream is touched; with the flag off every code path is
+    # bit-identical to pre-W2 (no info keys, no draws, no writes).
+    per_resource_radius_timevarying: bool = False
+    radius_regime_steps: int = 100
+    radius_regime_seed: int | None = None
+    radius_regime_domain: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
         if self.width <= 0 or self.height <= 0:
@@ -105,6 +127,39 @@ class EnvironmentConfig:
         ):
             if value < 0:
                 raise ValueError("energy and damage rates must be non-negative")
+        # docs/1451 W1 contract C6: a per-resource radius must be non-negative
+        # and finite.  Validated unconditionally (even when the flag is off) so a
+        # malformed world can never be constructed silently.
+        for resource in self.resources:
+            radius = resource.interaction_radius
+            if radius is None:
+                continue
+            if not math.isfinite(radius) or radius < 0:
+                raise ValueError(
+                    "per-resource interaction radius must be finite and non-negative"
+                )
+        # docs/1539 W2 contract: the time-varying flag is a strict extension
+        # of W1 and must be fully configured (no silent half-modes).
+        if self.per_resource_radius_timevarying:
+            if not self.per_resource_radius:
+                raise ValueError(
+                    "per_resource_radius_timevarying requires per_resource_radius"
+                )
+            if self.radius_regime_seed is None:
+                raise ValueError(
+                    "per_resource_radius_timevarying requires radius_regime_seed"
+                )
+            if self.radius_regime_domain is None:
+                raise ValueError(
+                    "per_resource_radius_timevarying requires radius_regime_domain"
+                )
+            lo, hi = self.radius_regime_domain
+            if not (math.isfinite(lo) and math.isfinite(hi) and 0 <= lo < hi):
+                raise ValueError(
+                    "radius_regime_domain must be finite with 0 <= lo < hi"
+                )
+            if self.radius_regime_steps < 1:
+                raise ValueError("radius_regime_steps must be positive")
 
 
 @dataclass(frozen=True)
@@ -149,11 +204,34 @@ class ViabilityEnv:
         self.config = config
         self._state: AgentState | None = None
         self._remaining: dict[str, float] = {}
+        # docs/1539 W2: authoritative current-radius table (single source of
+        # truth; scripts must read this, never recompute r(t) themselves).
+        # Values are floats (None falls back to the global radius), so the
+        # flag-off behaviour of _forage is untouched.
+        self._current_radius: dict[str, float] = {}
+        self._radius_regime = 0
+        self._rebuild_current_radius()
+
+    def _rebuild_current_radius(self) -> None:
+        self._current_radius = {
+            resource.entity_id: (
+                resource.interaction_radius
+                if resource.interaction_radius is not None
+                else self.config.interaction_radius
+            )
+            for resource in self.config.resources
+        }
+        self._radius_regime = 0
+
+    def current_radii(self) -> dict[str, float]:
+        """docs/1539 W2: authoritative current radius per resource (copy)."""
+        return dict(self._current_radius)
 
     def reset(self) -> Observation:
         self._remaining = {
             resource.entity_id: resource.energy for resource in self.config.resources
         }
+        self._rebuild_current_radius()
         self._state = AgentState(
             x=self.config.initial_position[0],
             y=self.config.initial_position[1],
@@ -166,6 +244,8 @@ class ViabilityEnv:
 
     def step(self, action: Action) -> StepResult:
         state = self._require_live_state()
+        if self.config.per_resource_radius_timevarying:
+            self._maybe_shift_radius_regime(state.step)
         energy = max(0.0, state.energy - self.config.passive_energy_cost)
         x, y, integrity = state.x, state.y, state.integrity
         info: dict[str, Any] = {
@@ -217,16 +297,56 @@ class ViabilityEnv:
             min(self.config.height, max(0.0, y + dy)),
         )
 
+    def _maybe_shift_radius_regime(self, step: int) -> None:
+        # docs/1539 W2: redraw every resource's radius at regime boundaries.
+        # Pure-arithmetic seed derivation (no string hashing) keeps the
+        # stream deterministic across processes; the draw order follows the
+        # config.resources insertion order of _current_radius.
+        regime = step // self.config.radius_regime_steps
+        if regime <= self._radius_regime:
+            return
+        lo, hi = self.config.radius_regime_domain
+        rng = random.Random(self.config.radius_regime_seed * 1000003 + regime)
+        for entity_id in self._current_radius:
+            self._current_radius[entity_id] = rng.uniform(lo, hi)
+        self._radius_regime = regime
+
     def _forage(
         self, x: float, y: float, energy: float, info: dict[str, Any]
     ) -> tuple[float, dict[str, Any]]:
-        candidates = [
-            resource
-            for resource in self.config.resources
-            if self._remaining[resource.entity_id] > 0
-            and self._distance(x, y, resource.x, resource.y)
-            <= self.config.interaction_radius
-        ]
+        if self.config.per_resource_radius_timevarying:
+            # docs/1539 W2: consult the authoritative current-radius table
+            # (values already have the W1 global fallback applied).
+            candidates = [
+                resource
+                for resource in self.config.resources
+                if self._remaining[resource.entity_id] > 0
+                and self._distance(x, y, resource.x, resource.y)
+                <= self._current_radius[resource.entity_id]
+            ]
+        elif self.config.per_resource_radius:
+            # docs/1451 W1 (D7): each resource carries its own radius; None
+            # falls back to the global one (contract C5).
+            candidates = [
+                resource
+                for resource in self.config.resources
+                if self._remaining[resource.entity_id] > 0
+                and self._distance(x, y, resource.x, resource.y)
+                <= (
+                    resource.interaction_radius
+                    if resource.interaction_radius is not None
+                    else self.config.interaction_radius
+                )
+            ]
+        else:
+            # DEFAULT branch: expression unchanged, bit-identical to pre-W1.
+            candidates = [
+                resource
+                for resource in self.config.resources
+                if self._remaining[resource.entity_id] > 0
+                and self._distance(x, y, resource.x, resource.y)
+                <= self.config.interaction_radius
+            ]
         if not candidates:
             return energy, info
         resource = min(
@@ -246,6 +366,12 @@ class ViabilityEnv:
             self._remaining[resource.entity_id] -= gained
             info["consumed_resource_id"] = resource.entity_id
             info["energy_gained"] = gained
+            if self.config.per_resource_radius_timevarying:
+                # docs/1539 W2: extra key ONLY on the time-varying branch;
+                # the default-branch info dict stays byte-identical.
+                info["interaction_radius_used"] = self._current_radius[
+                    resource.entity_id
+                ]
         return energy + gained, info
 
     def _observe(self) -> Observation:

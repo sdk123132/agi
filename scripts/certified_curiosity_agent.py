@@ -31,11 +31,29 @@ CONTRA_CLIP = D.CONTRA_CLIP
 class CertifiedCuriosityAgent(CuriosityAgent):
     def __init__(self, config, certify_constraint: bool = False,
                  drift_invalidate: bool = True, n_poly: int = 32,
-                 cert_in_margin: bool = False, cert_in_w6: bool = False, **kw):
+                 cert_in_margin: bool = False, cert_in_w6: bool = False,
+                 out_energy_guard: bool = False, out_bite_target: bool = False,
+                 out_no_rest_fallback: bool = False,
+                 out_guard_margin: float = 10.0, **kw):
         super().__init__(config, **kw)
         self.certify_constraint = bool(certify_constraint)
         self.drift_invalidate = bool(drift_invalidate)
         self.n_poly = n_poly
+        # docs/1622 D1 REPLACEMENT (OUT side), ALL THREE DEFAULT OFF.
+        # docs/1423's dual-arm gate judged IN red / OUT green on the same device,
+        # but explicitly warned GREEN != beneficial: it proved only that there is
+        # an object to change and that changing it moves behaviour (demote_out
+        # changed the action in 12/20 lives). The BENEFIT was never measured.
+        #   V-A out_energy_guard     : do not walk if the walk would starve us
+        #   V-B out_bite_target      : aim at a point we can actually bite from,
+        #                              not merely the nearest region vertex
+        #   V-C out_no_rest_fallback : with no candidate, hand control back to the
+        #                              decision layer instead of resting
+        self.out_energy_guard = bool(out_energy_guard)
+        self.out_bite_target = bool(out_bite_target)
+        self.out_no_rest_fallback = bool(out_no_rest_fallback)
+        self.out_guard_margin = float(out_guard_margin)
+        self.n_out_guard_block = 0
         # docs/1369 D1+W6, BOTH DEFAULT OFF (bit-identical to the previous version).
         # D1: shrink the inscribed-gon apothem by delta = r*(1-cos(pi/n)) so the
         #     polygon vertex lands strictly inside r and max_dist(p) <= r no longer
@@ -86,6 +104,7 @@ class CertifiedCuriosityAgent(CuriosityAgent):
         self.n_veto = 0
         self.n_cert_in = 0
         self.n_cert_out = 0
+        self.n_out_guard_block = 0
 
     # ---- region helpers (dual domain) ----------------------------------------
     def _reg(self, eid):
@@ -218,8 +237,33 @@ class CertifiedCuriosityAgent(CuriosityAgent):
                      if not self._miss_at(q)
                      and math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6]
             if cands:
+                # docs/1622 V-B: prefer a point we can actually BITE from.
+                # Uses only the OUT region's own geometry (poly / centroid) and
+                # the agent's own bite-centre ledger c_obs -- NEVER the world's
+                # true resource coordinates (contract lock K2).
+                if self.out_bite_target:
+                    centres = [(o[0], o[1]) for o in self.c_obs.get(eid, [])]
+                    biteable = [q for q in cands
+                                if any(math.hypot(q[0] - cx, q[1] - cy) <= self.r
+                                       for cx, cy in centres)]
+                    if biteable:
+                        cands = biteable
                 q = min(cands, key=lambda z: math.hypot(z[0] - p[0], z[1] - p[1]))
+                # docs/1622 V-A: refuse a walk that would starve us.
+                if self.out_energy_guard:
+                    d = math.hypot(q[0] - p[0], q[1] - p[1])
+                    stride = getattr(self, "stride_plan", 1.0) or 1.0
+                    k = math.ceil(d / stride)
+                    passive = max(float(self.cfg.passive_energy_cost), 1e-9)
+                    movec = float(self.cfg.move_energy_cost)
+                    proj = float(obs.energy) - movec * k - passive * k
+                    if proj <= self.out_guard_margin:
+                        self.n_out_guard_block += 1
+                        return action
                 return self._move_toward(p, q[0], q[1])
+            # docs/1622 V-C: no candidate -> hand back instead of resting.
+            if self.out_no_rest_fallback:
+                return action
             return Action.rest()
         return action
 
