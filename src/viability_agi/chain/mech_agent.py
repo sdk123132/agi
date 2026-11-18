@@ -372,12 +372,20 @@ class MechAgent:
         so the simulation is OPTIMISTIC relative to reality. It is not an oracle
         about hidden resources -- only the already-visible list is re-filtered --
         but it is not a faithful noise model either.
+
+        docs/1663 FIX: the radius now reads `self._sensor_radius_cfg` (the
+        agent's own constructor constant).  The previous line read
+        `getattr(self, "_sensor_radius", None)`, an attribute MechAgent never
+        sets (it sets `_sensor_radius_cfg`), so `radius` was always None and
+        the sim view was NEVER distance-filtered -- silently optimistic.
+        Default branch unaffected: `_sim_view` is only called on the
+        advance_sim=True path.
         """
-        radius = getattr(self, "_sensor_radius", None)
+        radius = float(self._sensor_radius_cfg)
         out = []
         for r in observation.visible_resources:
             d = math.hypot(r.x - sim_pos[0], r.y - sim_pos[1])
-            if radius is None or d <= radius:
+            if d <= radius:
                 out.append(r)
         return out
 
