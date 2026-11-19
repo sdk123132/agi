@@ -148,15 +148,57 @@ def test_promote_requires_two_independent_bands():
     assert lib2.is_certified("two_band_y") is True
 
 
+def test_promote_rejects_duplicate_band_labels():
+    """docs/1707 defect: r4 tightened promote() to a COUNT guard
+    `len(bands) < 2`.  A SINGLE band written twice -- ("B1 1","B1 1") -- has
+    count 2 and slipped through (measured pre-fix: is_certified flipped True).
+    Hard rule 3 wants two DISTINCT bands, so the guard is now
+    `len(set(bands)) < 2`.  Three directions are locked:
+      * one label written twice  => refused (the r4 leak, now closed)
+      * two distinct labels      => certified (tightening, not lockout)
+      * three labels where two are equal => certified (dedup gives 2),
+        proving the guard requires distinctness, not merely 'no repeats'."""
+    lib = default_mech_library()
+    before = dict(lib.entries)
+    with pytest.raises(ValueError):
+        lib.promote("dup_x", ("docs/9999",), ("B1 1", "B1 1"),
+                    "external", "MechAgent/make_world")
+    assert dict(lib.entries) == before
+    assert lib.is_certified("dup_x") is False
+
+    # two distinct still pass
+    lib2 = default_mech_library()
+    lib2.promote("distinct_y", ("docs/9999",), ("B1 1", "B2 2"),
+                 "external", "MechAgent/make_world")
+    assert lib2.is_certified("distinct_y") is True
+
+    # three labels, one repeated => distinct set size 2 => pass
+    lib3 = default_mech_library()
+    lib3.promote("mix_z", ("docs/9999",), ("B1 1", "B1 1", "B2 2"),
+                 "external", "MechAgent/make_world")
+    assert lib3.is_certified("mix_z") is True
+
+    # three labels ALL identical => distinct set size 1 => refuse
+    lib4 = default_mech_library()
+    with pytest.raises(ValueError):
+        lib4.promote("all_same_w", ("docs/9999",), ("X", "X", "X"),
+                     "external", "MechAgent/make_world")
+    assert lib4.is_certified("all_same_w") is False
+
+
 def test_default_entries_each_carry_two_plus_bands():
-    """The five registered entries must each already satisfy the new >=2 band
-    floor (docs/1705 baseline: bands = {advance_sim:3, coverage_explore:4,
-    out_energy_guard:4, harvest_first:5, memory_reset_trigger:4}).  If anyone
-    later registers a one-band entry, this fails BEFORE it can seed a fix."""
+    """The five registered entries must each already satisfy the new >=2
+    DISTINCT band floor (docs/1707 baseline: all five carry 3-5 mutually
+    distinct bands, so the distinctness tightening re-opens and breaks nothing).
+    If anyone later registers a one-band or duplicate-only entry, this fails
+    BEFORE it can seed a fix."""
     for factory in (default_mech_library, default_invariant_library,
                     default_curiosity_library):
         for fix, e in factory().entries.items():
             assert len(e.bands) >= 2, f"{fix} carries {len(e.bands)} bands"
+            assert len(set(e.bands)) >= 2, (
+                f"{fix} has {len(e.bands)} labels but only "
+                f"{len(set(e.bands))} distinct bands")
 
 
 def test_mutations_are_detectable():

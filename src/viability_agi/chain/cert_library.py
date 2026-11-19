@@ -158,25 +158,27 @@ class CertifiedLibrary:
         """EXTERNAL gate: turn a nomination into a certified entry.
 
         Requires real provenance AND band evidence; missing either raises.
-        Band evidence means AT LEAST TWO bands -- hard rule 3 says a single
-        band is never a conclusion, and the docstring has always promised
-        "two independent bands required".  docs/1705: the guard used to be
-        `if not bands`, which let a SINGLE band label certify a fix (measured
-        in-memory: promote(..., ('ONLY_ONE',), ...) returned an entry and
-        flipped is_certified to True).  Tightened to len(bands) < 2 so the
-        implementation matches its own declared contract.  This is a
-        STRICTENING, never a relaxation: all five registered entries carry
-        3-5 bands (docs/1705 baseline snapshot), and promote() has zero
-        callers outside tests, so no default library output can change.
-        Agent-side code must never call this (contract lock K5).
+        Band evidence means AT LEAST TWO *distinct* bands -- hard rule 3 says
+        a single band is never a conclusion, and it means two DIFFERENT bands,
+        not one band counted twice.  docs/1705 tightened `if not bands` to
+        `if len(bands) < 2`; docs/1707 found that a count guard still lets a
+        SINGLE band written twice -- ("B1 1", "B1 1") -- certify a fix
+        (measured in-memory: promote returned an entry, is_certified flipped
+        True).  Since len(set(bands)) <= len(bands) always, requiring >= 2
+        DISTINCT bands rejects strictly MORE than the count guard, so this is
+        a STRICTENING with no previously-passing path re-opened.  All five
+        registered entries already carry 3-5 mutually distinct bands, so no
+        default library output changes.  promote() has zero callers outside
+        tests.  Agent-side code must never call this (contract lock K5).
         """
         if not provenance_docs:
             raise ValueError(f"refuse to promote {fix}: no provenance docs "
                              "(external certification required)")
-        if len(bands) < 2:
+        distinct = len(set(bands))
+        if distinct < 2:
             raise ValueError(f"refuse to promote {fix}: need at least two "
-                             "independent bands (hard rule 3), got "
-                             f"{len(bands)}")
+                             "distinct independent bands (hard rule 3), got "
+                             f"{distinct} distinct of {len(bands)} labels")
         entry = LibraryEntry(fix=fix, provenance_docs=tuple(provenance_docs),
                              bands=tuple(bands), certified_by=certified_by,
                              device=device)
