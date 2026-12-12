@@ -1,0 +1,48 @@
+{
+  "ts": "2026-12-02T11:05:00+08:00",
+  "kind": "read_only_recomputation_verification",
+  "unit_claimed_by_snapshot": "C8-1a implement c8_design/experiment_c8/replication/contract tests, local double-run",
+  "verdict": "SNAPSHOT_STALE_VERIFIED_APPEND_ONLY",
+  "snapshot_stale": true,
+  "true_state": "C8-1 already executed to completion (docs/0038, results/C8_*, gates.json C8 PASS scoped); next unit is C9-0 preregistration",
+  "recomputation": {
+    "run1_equals_run2": true,
+    "run1_equals_independent_replication": true,
+    "main_sha256_recomputed": "b7c90c8e95420bed129377feed46b728918d9c8edfb78f2919e8d878d08d9ea9",
+    "main_sha256_matches_frozen": true,
+    "audit_sha256_recomputed": "11a2b81ed3d3af982265f8b4882456f36946f7776be37441d8fe3342271bc40f",
+    "audit_sha256_matches_frozen": true,
+    "branch_verdicts_recomputed": {
+      "E1": "C8_BRANCH_PASS_SCOPED",
+      "E2": "C8_BRANCH_PASS_SCOPED",
+      "E3": "C8_BRANCH_PASS_SCOPED"
+    },
+    "total_gain_recomputed": {
+      "E1": 11.103391271853,
+      "E2": 30.259432147092,
+      "E3": 28.484028
+    },
+    "audit_verdict_recomputed": "C8_GENERALIZATION_BOUNDED"
+  },
+  "local_pytest": "149 passed (anaconda Python 3.13.9, python -m pytest -q)",
+  "cloud_evidence_files": [
+    "results/C8_cloud_run1.json",
+    "results/C8_cloud_run2.json",
+    "results/C8_cloud_replication.json",
+    "results/C8_cloud_out_of_family.json",
+    "results/C8_cloud_adjudication.json"
+  ],
+  "cloud_sha_identical_to_local": true,
+  "historical_sha_unchanged": {
+    "C5": "ccb0672c7180b786c30ff70c81fa4f6e3a6a8f2dec3f8c99633a984328dfd286",
+    "C5b_B1": "5122d32465952f06a48e393d8bd43cda1e5ebb2a2309561c3f43e7565978f376",
+    "C5b_B2": "a0de652ee8ca007fbc8a56693c930d3b7bf818156fc3a5e06aae8bffeec476f9",
+    "C6": "22d1b0cedf4d624aabdeac9bca64e79a5ea65a6467bee08f122dcbf725f823ea",
+    "C7": "2c8cb49f0344bf5a1dc923f8d0bbdccee22cd3c40e685b9ea9d1dba667d9c7c4",
+    "C7_out_of_family": "0caf29ed940da7c0312d547b407f49a631b3e2218072aa26319169da7e2d3508"
+  },
+  "no_overwrite": true,
+  "no_rerun_of_c5b_or_docs_0023": true,
+  "no_touch_of_project_13": true,
+  "method": "fresh recompute via build_result()/replicate()/audit() in exploratory/c8_verify_recompute_20261202/recompute.py; SHA of canonical serialization compared against frozen artifacts; existing results files never rewritten"
+}
