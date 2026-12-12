@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "project": "14_条件承接RSI",
+  "gates": {
+    "C0": {
+      "name": "判别力",
+      "status": "PASS",
+      "predecessor": null,
+      "evidence": "results/C0_adjudication.json",
+      "scope": "two synthetic worlds; three arms; one legal probe; double-run identical",
+      "updated_at": "2026-12-01T17:05:58+08:00"
+    },
+    "C1": {
+      "name": "条件承接",
+      "status": "PASS",
+      "predecessor": "C0",
+      "evidence": "results/C1_adjudication.json",
+      "scope": "three frozen cases; abstain without budget; evidence beats strong prior; legal probe grid; holdout-hidden trace; double-run identical",
+      "updated_at": "2026-12-01T17:19:04+08:00"
+    },
+    "C2": {
+      "name": "负迁移抑制",
+      "status": "PASS",
+      "predecessor": "C1",
+      "evidence": "results/C2_replication_adjudication.json",
+      "scope": "three unseen worlds; receiver not worse than old; active selection on two; budget-matched; double-run + independent replication byte-identical",
+      "updated_at": "2026-12-01T17:53:01+08:00"
+    },
+    "C3": {
+      "name": "严格正迁移",
+      "status": "PASS",
+      "predecessor": "C2",
+      "evidence": "results/C3_replication_adjudication.json",
+      "scope": "three unseen worlds; strict improvement on one; all non-negative; total positive; budget-matched; double-run + independent replication byte-identical",
+      "updated_at": "2026-12-01T18:10:48+08:00"
+    },
+    "C4": {
+      "name": "跨代承接增益",
+      "status": "PASS",
+      "predecessor": "C3",
+      "evidence": "results/C4_replication_adjudication.json",
+      "scope": "three unseen worlds; descendant strictly better on one; all non-negative; same budget/info; double-run + independent replication identical",
+      "updated_at": "2026-12-01T18:30:25+08:00"
+    },
+    "C5": {
+      "name": "多代持续增长判定",
+      "status": "PASS",
+      "predecessor": "C4",
+      "evidence": "results/C5_adjudication.json",
+      "scope": "three unseen C5 worlds; G0-G3; saturation confirmed; same budget/info; double-run + independent replication",
+      "updated_at": "2026-12-01T18:44:25+08:00"
+    },
+    "C5b": {
+      "name": "表示扩展增益",
+      "status": "PASS",
+      "predecessor": "C5",
+      "evidence": "results/C5b_B2_cloud_adjudication.json",
+      "scope": "B2 rational_linear_v1; three unseen synthetic worlds; same budget/info; cloud double-run + replication; scoped only",
+      "updated_at": "2026-12-01T20:16:59+08:00"
+    },
+    "C6": {
+      "name": "B2族外泛化审计",
+      "status": "PASS",
+      "predecessor": "C5b",
+      "evidence": "results/C6_generalization_run1.json",
+      "scope": "B2 rational_linear_v1 out-of-family audit; three unseen worlds; independent implementation; local+cloud double-run SHA identical; scope bounded",
+      "updated_at": "2026-12-01T20:44:03+08:00"
+    },
+    "C7": {
+      "name": "新表示假设：分母固定、分子升一阶",
+      "status": "PASS",
+      "predecessor": "C6",
+      "evidence": "results/C7_cloud_adjudication.json",
+      "scope": "C7-1 rational_quad_v1 in-family; 3 unseen synthetic worlds; same budget/info/evaluator; local+cloud double-run + replication SHA 2c8cb49f...; C7-2 out-of-family BOUNDED (3 worlds, gain 0); scoped only",
+      "updated_at": "2026-12-01T22:05:18+08:00"
+    },
+    "C8": {
+      "name": "族外失败形状新表示（指数/根式/分母平移）",
+      "status": "PASS",
+      "predecessor": "C7",
+      "evidence": "results/C8_adjudication.json",
+      "scope": "C8-1 E1 exp_basis_v1 / E2 sqrt_basis_v1 / E3 pole_shift_v1 in-family; 9 unseen synthetic worlds; six columns; same budget/info/evaluator; local+cloud double-run + independent replication SHA b7c90c8e...; C8-2 out-of-family C8_GENERALIZATION_BOUNDED (cross matrix no regression, 3 unified worlds gain 0); scoped only",
+      "updated_at": "2026-12-02T09:58:00+08:00"
+    }
+  }
+}

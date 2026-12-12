@@ -1,0 +1,634 @@
+﻿{
+  "E1": {
+    "worlds": {
+      "c8_e1_decay_world": {
+        "public_y": [
+          7.0,
+          3.8393972058572117
+        ],
+        "holdout_y": [
+          2.6766764161830636,
+          2.24893534183932,
+          2.091578194443671,
+          2.0336897349954275
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 3.6751702986348715,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 6.32482970136513,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 3.6751702986348715,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 3.6751702986348715,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 6.32482970136513,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "exp_basis_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 0.0,
+            "trace": [
+              "consistent=exp_basis_v1"
+            ]
+          }
+        },
+        "gain": 3.6751702986348715
+      },
+      "c8_e1_growth_world": {
+        "public_y": [
+          0.5,
+          1.4730819060501923
+        ],
+        "holdout_y": [
+          3.077422742688568,
+          5.722533605507097,
+          10.083584148395975,
+          17.27374094105521
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 4.86646631176396,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 5.13353368823604,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 4.86646631176396,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 4.86646631176396,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 5.13353368823604,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "exp_basis_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 0.0,
+            "trace": [
+              "consistent=exp_basis_v1"
+            ]
+          }
+        },
+        "gain": 4.86646631176396
+      },
+      "c8_e1_fast_world": {
+        "public_y": [
+          7.0,
+          3.541341132946451
+        ],
+        "holdout_y": [
+          3.073262555554937,
+          3.0099150087066655,
+          3.00134185051161,
+          3.00018159971905
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 2.561754661454186,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 8.126481288310487,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 2.561754661454186,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 2.561754661454186,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 8.126481288310487,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "exp_basis_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 0.0,
+            "trace": [
+              "consistent=exp_basis_v1"
+            ]
+          }
+        },
+        "gain": 2.561754661454186
+      }
+    },
+    "D1_vectors_distinct": true
+  },
+  "E2": {
+    "worlds": {
+      "c8_e2_sqrt2_world": {
+        "public_y": [
+          3.8284271247461903,
+          4.464101615137754
+        ],
+        "holdout_y": [
+          5.0,
+          5.47213595499958,
+          5.898979485566356,
+          6.291502622129181
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 10.387633325442886,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.3876333254428854,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 10.387633325442886,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 10.387633325442886,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.3876333254428854,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "sqrt_basis_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 0.0,
+            "trace": [
+              "consistent=sqrt_basis_v1"
+            ]
+          }
+        },
+        "gain": 10.387633325442886
+      },
+      "c8_e2_sqrt1_world": {
+        "public_y": [
+          3.5,
+          2.878679656440357
+        ],
+        "holdout_y": [
+          2.401923788646684,
+          2.0,
+          1.6458980337503153,
+          1.3257653858252332
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 9.481981995485693,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.518018004514308,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 9.481981995485693,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 9.481981995485693,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.518018004514308,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "sqrt_basis_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 3.3306690738754696e-16,
+            "trace": [
+              "consistent=sqrt_basis_v1"
+            ]
+          }
+        },
+        "gain": 9.481981995485693
+      },
+      "c8_e2_sqrt3_world": {
+        "public_y": [
+          3.196152422706632,
+          4.0
+        ],
+        "holdout_y": [
+          4.708203932499369,
+          5.348469228349534,
+          5.937253933193772,
+          6.485281374238571
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 10.389816826163107,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.3898168261631083,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 10.389816826163107,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 10.389816826163107,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.3898168261631083,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "sqrt_basis_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 8.881784197001252e-16,
+            "trace": [
+              "consistent=sqrt_basis_v1"
+            ]
+          }
+        },
+        "gain": 10.389816826163106
+      }
+    },
+    "D1_vectors_distinct": true
+  },
+  "E3": {
+    "worlds": {
+      "c8_e3_pole2_world": {
+        "public_y": [
+          0.5,
+          1.3333333333333333
+        ],
+        "holdout_y": [
+          2.25,
+          3.2,
+          4.166666666666667,
+          5.142857142857143
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 9.726785714285715,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.2732142857142862,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 9.726785714285715,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 9.726785714285715,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.2732142857142862,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "pole_shift_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 0.0,
+            "trace": [
+              "consistent=pole_shift_v1"
+            ]
+          }
+        },
+        "gain": 9.726785714285715
+      },
+      "c8_e3_pole3_world": {
+        "public_y": [
+          0.6666666666666666,
+          1.0
+        ],
+        "holdout_y": [
+          1.6,
+          2.3333333333333335,
+          3.142857142857143,
+          4.0
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 9.064285714285715,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.9357142857142857,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 9.064285714285715,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 9.064285714285715,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.9357142857142857,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "pole_shift_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 0.0,
+            "trace": [
+              "consistent=pole_shift_v1"
+            ]
+          }
+        },
+        "gain": 9.064285714285715
+      },
+      "c8_e3_pole4_world": {
+        "public_y": [
+          0.25,
+          1.0
+        ],
+        "holdout_y": [
+          1.8333333333333333,
+          2.7142857142857144,
+          3.625,
+          4.555555555555555
+        ],
+        "D1_name_new": true,
+        "D1_vector_new": true,
+        "D7_not_rename": true,
+        "arms": {
+          "OLD_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 9.692956349206348,
+            "trace": null
+          },
+          "NAIVE_old": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.30704365079365076,
+            "trace": null
+          },
+          "RECEIVER_old": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [
+              6.0
+            ],
+            "mae": 9.692956349206348,
+            "trace": [
+              "no_consistent_candidate"
+            ]
+          },
+          "OLD_new": {
+            "chosen": null,
+            "abstained": true,
+            "probes": [],
+            "mae": 9.692956349206348,
+            "trace": null
+          },
+          "NAIVE_new": {
+            "chosen": "affine",
+            "abstained": false,
+            "probes": [],
+            "mae": 0.30704365079365076,
+            "trace": null
+          },
+          "RECEIVER_new": {
+            "chosen": "pole_shift_v1",
+            "abstained": false,
+            "probes": [
+              6.0
+            ],
+            "mae": 0.0,
+            "trace": [
+              "consistent=pole_shift_v1"
+            ]
+          }
+        },
+        "gain": 9.692956349206348
+      }
+    },
+    "D1_vectors_distinct": true
+  },
+  "total_gain": {
+    "E1": 11.103391271853019,
+    "E2": 30.259432147091687,
+    "E3": 28.484027777777776
+  }
+}
